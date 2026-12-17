@@ -62,6 +62,39 @@ except (OSError, ValueError):
     LOGOS = {}
 
 
+# Per-channel languages and genres from the iptv-org database, refreshed weekly
+# by scripts/channel_meta.py. {"channels": {id: {"langs": [..], "cats": [..]}},
+# "feeds": {"id@feed": [..]}} — feeds listed only where they differ.
+META_PATH = os.path.join(ROOT, "playlists", "channel-meta.json")
+try:
+    with open(META_PATH, encoding="utf-8") as _h:
+        _META = json.load(_h)
+except (OSError, ValueError):
+    _META = {}
+META_CH = _META.get("channels", {})
+META_FEEDS = _META.get("feeds", {})
+
+# Channels the iptv-org database files under the wrong language. Keyed by the
+# channel id (tvg-id without @feed); wins over the database.
+LANG_FIX = {
+    "KaumudyTV.in": "Malayalam",
+    "BharatExpress.in": "Hindi",
+    "FatehTV.in": "Punjabi",
+    "SikhRatnavali.in": "Punjabi",
+    "ManoranjanMovies.in": "Hindi",
+    "RTMParlimenDewanNegara.my": "Malay",
+}
+
+
+def meta_langs(tvg_id: str):
+    """Languages iptv-org lists for this feed (or the channel's main feed)."""
+    if not tvg_id:
+        return []
+    if tvg_id in META_FEEDS:
+        return META_FEEDS[tvg_id]
+    return META_CH.get(tvg_id.split("@", 1)[0], {}).get("langs", [])
+
+
 def logo_for(tvg_logo: str, tvg_id: str) -> str:
     """Prefer the stream's own logo; otherwise look one up by channel id."""
     if tvg_logo:
@@ -150,6 +183,17 @@ def lang_of(name: str, url: str, group: str, tvg_id: str = "") -> str:
             return lang
     if ENGLISH_BRANDS_RE.search(name or ""):   # e.g. NDTV Good Times (not Tamil)
         return "English"
+    cid = (tvg_id or "").split("@", 1)[0]
+    if cid in LANG_FIX:                   # known mistakes in the database
+        return LANG_FIX[cid]
+    langs = meta_langs(tvg_id)            # iptv-org database, by channel id
+    if langs:
+        # a bilingual feed (e.g. "Hindi; English") is filed under its Indian
+        # language, since the English one is usually the secondary track
+        for l in langs:
+            if l in INDIC_LANGS:
+                return l
+        return langs[0]
     mapped = LANGMAP.get(_urlkey(url))    # iptv-org feed classification
     kw = _kw_lang(name)                    # brand / word cue in the name
     foreign = bool(FOREIGN_RE.search(name or "") or FOREIGN_RE.search(_feed_id(tvg_id)))
@@ -200,6 +244,41 @@ def is_free_dish(name: str) -> bool:
     return any(kw in n for kw in FREE_DISH_KEYWORDS)
 
 
+# Groups that say nothing about the genre: old hand-made entries ("General"),
+# feeds with no category ("Undefined") and the geo list's default ("India").
+VAGUE_GROUPS = {"", "general", "undefined", "india", "other"}
+GENRE_KEYWORDS = [
+    ("News", r"\bnews|samachar|khabar|\bbharat ?24\b|\btak\b|majha|kesari|\bawaaz\b|"
+             r"\bbazaar\b|\bbajar\b|cnbc|\bet now\b|business|sansad|lok sabha|rajya sabha"),
+    ("Religious", r"aastha|sanskar|sadhna|sadhana|satsang|shraddha|\bshubh\b|bhakti|bhakthi|"
+                  r"prarthana|\bsai\b|gurbani|\bsikh|ishwar|arihant|paras tv|divya|angel tv|"
+                  r"calvary|shekinah|verbum|gospel|god tv|\bchristian|church|islam|quran|madani|"
+                  r"sharnam|santvani|vedic|krishna|iskcon|swaminarayan|darshan|dharm|peace tv"),
+    ("Movies", r"movie|cinema|talkies|\bpix\b|pictures|\bflix|\bfilm|\bb4u (?!music)"),
+    ("Music", r"music|\bhits\b|\bsongs?\b|\b9x|9xm|mastiii|tashan|jhakaas|\bmtv\b|sangeet"),
+    ("Kids", r"\bkids\b|cartoon|pogo|nick\b|nickelodeon|chintu|chithiram|kochu|hungama|"
+             r"disney|sonic|\bbaby"),
+    ("Sports", r"sport|cricket|\bten ?\d|\bdd sports"),
+]
+GENRE_KW_RE = [(g, re.compile(p, re.I)) for g, p in GENRE_KEYWORDS]
+
+
+def genre_of(name: str, group: str, tvg_id: str = "") -> str:
+    """group-title for the app. The iptv-org categories for the channel win
+    (e.g. "News" or "Entertainment;Movies"), since the group-title on our older
+    hand-made entries is often stale. Without them, a vague group is replaced
+    by a genre read from the name; a specific group is kept."""
+    cats = META_CH.get((tvg_id or "").split("@", 1)[0], {}).get("cats", [])
+    if cats:
+        return ";".join(cats)
+    if (group or "").strip().lower() not in VAGUE_GROUPS:
+        return group
+    for genre, rx in GENRE_KW_RE:
+        if rx.search(name or ""):
+            return genre
+    return "General"
+
+
 def norm_name(name: str) -> str:
     """Collapse a channel name to a dedupe key: drop (720p)/quality/HD-SD tags
     and punctuation, so 'Aaj Tak', 'Aaj Tak (720p)' and 'Aaj Tak HD (1080p)' all
@@ -216,9 +295,14 @@ def _is_hd(name: str) -> bool:
     return bool(re.search(r"\b(hd|fhd|uhd|4k|1080|1440|2160)\b", (name or "").lower()))
 
 
+def _is_https(url: str) -> bool:
+    return (url or "").lower().startswith("https://")
+
+
 def dedupe(tracks):
-    """Keep one track per normalised name. Prefer an HD variant, then one with a
-    logo, else the first seen. Order follows the kept track's first appearance."""
+    """Keep one track per normalised name. Prefer an https link (apps can't
+    play plain http), then an HD variant, then one with a logo, else the first
+    seen. Order follows the kept track's first appearance."""
     order, best = [], {}
     for t in tracks:
         key = norm_name(t.title or "") or ("__" + t.path)
@@ -227,8 +311,8 @@ def dedupe(tracks):
             best[key] = t
         else:
             cur = best[key]
-            cand = (_is_hd(t.title or ""), bool(t.attributes.get("tvg-logo")))
-            have = (_is_hd(cur.title or ""), bool(cur.attributes.get("tvg-logo")))
+            cand = (_is_https(t.path), _is_hd(t.title or ""), bool(t.attributes.get("tvg-logo")))
+            have = (_is_https(cur.path), _is_hd(cur.title or ""), bool(cur.attributes.get("tvg-logo")))
             if cand > have:
                 best[key] = t
     return [best[k] for k in order]
@@ -249,6 +333,7 @@ def write_playlist(path: str, channels: list, epg_url: str) -> int:
             f'tvg-id="{ch.get("tvgId", "")}"',
             f'tvg-chno="{ch.get("num", "")}"',
             f'tvg-logo="{ch.get("logo", "")}"',
+            f'tvg-language="{ch.get("lang", "")}"',
             f'group-title="{ch.get("group", "") or "General"}"',
         ]
         lines.append(f"#EXTINF:-1 {' '.join(attrs)},{name}")
@@ -385,7 +470,7 @@ def main() -> int:
     for i, track in enumerate(dedupe(list(pl)), start=1):
         attrs = track.attributes
         name = track.title or attrs.get("tvg-name") or f"Channel {i}"
-        group = attrs.get("group-title", "") or "General"
+        group = genre_of(name, attrs.get("group-title", ""), attrs.get("tvg-id", ""))
         ch = {
             "num": i,
             "name": name,
@@ -406,11 +491,15 @@ def main() -> int:
     geo_n = 0
     if os.path.exists(GEO_PLAYLIST):
         geo = dedupe(list(m3u.parse_file(GEO_PLAYLIST)))
+        # Plain-http links can't play in the app (the web app is https and the
+        # Android shell blocks cleartext), so they stay in india-geo.m3u for
+        # players like VLC but don't take a slot in the app.
+        geo = [t for t in geo if _is_https(t.path)]
         base = len(channels)
         for j, track in enumerate(geo):
             a = track.attributes
             gname = track.title or f"Channel {base + j + 1}"
-            ggroup = a.get("group-title", "") or "India"
+            ggroup = genre_of(gname, a.get("group-title", ""), a.get("tvg-id", ""))
             channels.append(
                 {
                     "num": base + j + 1,

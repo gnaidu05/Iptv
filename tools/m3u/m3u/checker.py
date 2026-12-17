@@ -52,8 +52,56 @@ def _headers_for(track: Track) -> dict:
     return headers
 
 
-def check_track(track: Track, timeout: float = 12.0) -> CheckResult:
-    """Probe a single track and return a :class:`CheckResult`."""
+def _first_uri(text: str, base: str) -> Optional[str]:
+    from urllib.parse import urljoin
+
+    for line in text.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            return urljoin(base, line)
+    return None
+
+
+def _check_hls_chain(text: str, base: str, headers: dict, timeout: float) -> Optional[str]:
+    """Follow a manifest to its first variant and first media segment, the way
+    a player does. Returns None when both answer, else a failure reason that
+    names the step and HTTP status (e.g. "segment HTTP 403")."""
+    import requests
+
+    if "#EXT-X-STREAM-INF" in text:
+        variant = _first_uri(text, base)
+        if not variant:
+            return "variant missing"
+        try:
+            r = requests.get(variant, headers=headers, timeout=timeout)
+        except requests.exceptions.RequestException as exc:
+            return f"variant {type(exc).__name__}"
+        if r.status_code != 200:
+            return f"variant HTTP {r.status_code}"
+        text, base = r.text, r.url
+        if "#EXTM3U" not in text[:4096]:
+            return "variant not HLS"
+    segment = _first_uri(text, base)
+    if not segment:
+        return None  # live edge with no segment listed yet: give it the benefit
+    try:
+        r = requests.get(segment, headers=dict(headers, Range="bytes=0-1"),
+                         timeout=timeout, stream=True)
+        status = r.status_code
+        r.close()
+    except requests.exceptions.RequestException as exc:
+        return f"segment {type(exc).__name__}"
+    if status not in (200, 206, 416):
+        return f"segment HTTP {status}"
+    return None
+
+
+def check_track(track: Track, timeout: float = 12.0, deep: bool = False) -> CheckResult:
+    """Probe a single track and return a :class:`CheckResult`.
+
+    With ``deep=True`` an HLS manifest must also lead to a working variant and
+    media segment; a manifest alone is not enough, because static or cached
+    manifests keep answering long after the stream behind them has gone."""
     import requests
 
     url = track.path
@@ -82,6 +130,16 @@ def check_track(track: Track, timeout: float = 12.0) -> CheckResult:
         except requests.exceptions.RequestException as exc:
             return CheckResult(track, ok=False, status=status, reason=type(exc).__name__)
 
+        if deep and ".m3u8" in url.lower():
+            # read the whole (small) manifest so the variant list is complete
+            try:
+                for chunk in resp.iter_content(chunk_size=8192):
+                    head += chunk
+                    if len(head) > 512_000:
+                        break
+            except requests.exceptions.RequestException as exc:
+                return CheckResult(track, ok=False, status=status, reason=type(exc).__name__)
+
         text = head.decode("utf-8", "ignore")
         content_type = resp.headers.get("Content-Type", "").lower()
 
@@ -94,6 +152,11 @@ def check_track(track: Track, timeout: float = 12.0) -> CheckResult:
 
         if is_hls_url:
             if looks_like_manifest:
+                if deep:
+                    why = _check_hls_chain(text, resp.url, headers, timeout)
+                    if why:
+                        return CheckResult(track, ok=False, status=status, reason=why)
+                    return CheckResult(track, ok=True, status=status, reason="plays")
                 return CheckResult(track, ok=True, status=status, reason="manifest")
             return CheckResult(
                 track, ok=False, status=status, reason="200 but no #EXTM3U"
@@ -113,6 +176,7 @@ def check_playlist(
     timeout: float = 12.0,
     workers: int = 24,
     on_result: Optional[Callable[[CheckResult], None]] = None,
+    deep: bool = False,
 ) -> List[CheckResult]:
     """Probe every track concurrently.
 
@@ -124,7 +188,7 @@ def check_playlist(
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         future_to_index = {
-            pool.submit(check_track, track, timeout): i
+            pool.submit(check_track, track, timeout, deep): i
             for i, track in enumerate(playlist)
         }
         for future in as_completed(future_to_index):
