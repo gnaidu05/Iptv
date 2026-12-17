@@ -117,16 +117,17 @@ def build_source_pool() -> "m3u.Playlist":
             if name != "India":
                 for t in pl:
                     langmap[_urlkey(t.path)] = name
-    # Other links for the same channels: iptv-org's full list often carries a
-    # second copy of an Indian channel under another country (a UK or Gulf
-    # feed, a mirror). Only channels already in the pool are taken, so this
-    # adds spare links, not new channels; the probe keeps whichever plays.
-    ids = {t.attributes.get("tvg-id", "").split("@", 1)[0] for t in pool}
+    # Other links for the same channels: iptv-org's full list can carry a
+    # second copy of a channel under another country. Only links with exactly
+    # the same channel and feed id as one already in the pool are taken, so a
+    # foreign-language feed (Spanish, Italian, ...) never sneaks in; the probe
+    # keeps whichever copy plays.
+    ids = {t.attributes.get("tvg-id", "") for t in pool}
     ids.discard("")
     allpl = fetch(f"{IPTV_ORG}/index.m3u")
     if allpl is not None:
         same = m3u.Playlist(
-            [t for t in allpl if t.attributes.get("tvg-id", "").split("@", 1)[0] in ids])
+            [t for t in allpl if t.attributes.get("tvg-id", "") in ids])
         print(f"  + Other links for pool channels: {len(same)} fetched, {add(same)} new")
     print(f"Combined unique source: {len(pool)} channels")
 
