@@ -29,6 +29,9 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "m3u"))
 import m3u  # noqa: E402
 from m3u.checker import check_playlist  # noqa: E402
 
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from channel_meta import refresh as refresh_channel_meta  # noqa: E402
+
 sys.path.insert(0, os.path.join(ROOT, "webstb"))
 from build import dedupe  # noqa: E402  (name-dedupe shared with the STB build)
 
@@ -114,6 +117,17 @@ def build_source_pool() -> "m3u.Playlist":
             if name != "India":
                 for t in pl:
                     langmap[_urlkey(t.path)] = name
+    # Other links for the same channels: iptv-org's full list often carries a
+    # second copy of an Indian channel under another country (a UK or Gulf
+    # feed, a mirror). Only channels already in the pool are taken, so this
+    # adds spare links, not new channels; the probe keeps whichever plays.
+    ids = {t.attributes.get("tvg-id", "").split("@", 1)[0] for t in pool}
+    ids.discard("")
+    allpl = fetch(f"{IPTV_ORG}/index.m3u")
+    if allpl is not None:
+        same = m3u.Playlist(
+            [t for t in allpl if t.attributes.get("tvg-id", "").split("@", 1)[0] in ids])
+        print(f"  + Other links for pool channels: {len(same)} fetched, {add(same)} new")
     print(f"Combined unique source: {len(pool)} channels")
 
     with open(os.path.join(PLAYLISTS, "lang-map.json"), "w", encoding="utf-8") as fh:
@@ -285,7 +299,18 @@ def main() -> int:
     header = pool.attributes
 
     print("\nProbing all streams…")
-    results = check_playlist(pool, timeout=10, workers=40)
+    # deep: follow each manifest to a variant and a media segment, so a link
+    # whose manifest still answers but whose video is gone counts as dead
+    results = check_playlist(pool, timeout=10, workers=40, deep=True)
+    # one more try for network hiccups (timeouts, resets), not for HTTP errors
+    flaky = [i for i, r in enumerate(results)
+             if not r.ok and ("Error" in r.reason or "Timeout" in r.reason)]
+    if flaky:
+        print(f"Re-checking {len(flaky)} streams that hit a network error…")
+        again = check_playlist(m3u.Playlist([results[i].track for i in flaky]),
+                               timeout=15, workers=20, deep=True)
+        for i, r in zip(flaky, again):
+            results[i] = r
 
     active_https = m3u.Playlist(attributes=header)
     active_http = m3u.Playlist(attributes=header)
@@ -340,6 +365,11 @@ def main() -> int:
     # fill in channel logos from the iptv-org logo database, so the app shows a
     # logo for channels whose stream entry has none.
     refresh_logos([active_https, active_http, geo])
+
+    # per-channel languages and genres from the iptv-org database, used by the
+    # STB build to file channels correctly (keeps the old file if the API fails)
+    refresh_channel_meta(
+        {t.attributes.get("tvg-id", "") for t in pool if t.attributes.get("tvg-id")})
 
     # regenerate the STB channel database (reads india-active.m3u)
     subprocess.run([sys.executable, os.path.join(ROOT, "webstb", "build.py")], check=True)
