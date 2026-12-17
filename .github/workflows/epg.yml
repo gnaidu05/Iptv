@@ -17,9 +17,8 @@ concurrency:
 jobs:
   epg:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      artifact: github-pages-${{ github.run_attempt }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -64,7 +63,24 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+          # One name per attempt: a re-run would otherwise leave two
+          # "github-pages" artifacts on the run and deploy-pages refuses both.
+          name: github-pages-${{ github.run_attempt }}
 
+  # Deploy in its own job, as GitHub's Pages template does. Deploying in the
+  # same step sequence right after the upload sometimes found no artifact yet
+  # ("No artifacts named github-pages were found"), failing the whole run.
+  deploy:
+    needs: epg
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # Taken from the epg job, so "Re-run failed jobs" on deploy alone
+          # still finds the artifact that job uploaded.
+          artifact_name: ${{ needs.epg.outputs.artifact }}
