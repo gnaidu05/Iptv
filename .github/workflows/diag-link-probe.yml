@@ -1,0 +1,24 @@
+# Temporary diagnostic (branch diag/link-probe only): deep-probes the current
+# lineup and commits the results to this branch. Deleted after review.
+name: Diagnostic link probe
+on:
+  push:
+    branches: [diag/link-probe]
+    paths: [diag/probe.py, diag/candidates.txt, .github/workflows/diag-link-probe.yml]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - run: python diag/probe.py
+      - run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diag/probe.tsv
+          git commit -m "diag: probe results"
+          git push
