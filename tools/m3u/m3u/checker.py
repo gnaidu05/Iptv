@@ -62,25 +62,27 @@ def _first_uri(text: str, base: str) -> Optional[str]:
     return None
 
 
-def _check_hls_chain(text: str, base: str, headers: dict, timeout: float) -> Optional[str]:
-    """Follow a manifest to its first variant and first media segment, the way
-    a player does. Returns None when both answer, else a failure reason that
-    names the step and HTTP status (e.g. "segment HTTP 403")."""
+def _variant_uris(text: str, base: str, limit: int = 8) -> list:
+    """The URI after each #EXT-X-STREAM-INF line of a master playlist, in order."""
+    from urllib.parse import urljoin
+
+    uris, want = [], False
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("#EXT-X-STREAM-INF"):
+            want = True
+        elif want and line and not line.startswith("#"):
+            uris.append(urljoin(base, line))
+            want = False
+            if len(uris) >= limit:
+                break
+    return uris
+
+
+def _check_media(text: str, base: str, headers: dict, timeout: float) -> Optional[str]:
+    """Fetch the first media segment of a media playlist. None when it answers."""
     import requests
 
-    if "#EXT-X-STREAM-INF" in text:
-        variant = _first_uri(text, base)
-        if not variant:
-            return "variant missing"
-        try:
-            r = requests.get(variant, headers=headers, timeout=timeout)
-        except requests.exceptions.RequestException as exc:
-            return f"variant {type(exc).__name__}"
-        if r.status_code != 200:
-            return f"variant HTTP {r.status_code}"
-        text, base = r.text, r.url
-        if "#EXTM3U" not in text[:4096]:
-            return "variant not HLS"
     segment = _first_uri(text, base)
     if not segment:
         return None  # live edge with no segment listed yet: give it the benefit
@@ -94,6 +96,38 @@ def _check_hls_chain(text: str, base: str, headers: dict, timeout: float) -> Opt
     if status not in (200, 206, 416):
         return f"segment HTTP {status}"
     return None
+
+
+def _check_hls_chain(text: str, base: str, headers: dict, timeout: float) -> Optional[str]:
+    """Follow a manifest to a variant and its first media segment, the way a
+    player does. A master playlist passes when any of its variants plays, so a
+    channel whose first quality is broken but another works is kept. Returns
+    None when the chain answers, else the first failure reason, naming the
+    step and HTTP status (e.g. "segment HTTP 403")."""
+    import requests
+
+    if "#EXT-X-STREAM-INF" not in text:
+        return _check_media(text, base, headers, timeout)
+    variants = _variant_uris(text, base) or ([_first_uri(text, base)] if _first_uri(text, base) else [])
+    if not variants:
+        return "variant missing"
+    first_fail = None
+    for variant in variants:
+        try:
+            r = requests.get(variant, headers=headers, timeout=timeout)
+        except requests.exceptions.RequestException as exc:
+            reason = f"variant {type(exc).__name__}"
+        else:
+            if r.status_code != 200:
+                reason = f"variant HTTP {r.status_code}"
+            elif "#EXTM3U" not in r.text[:4096]:
+                reason = "variant not HLS"
+            else:
+                reason = _check_media(r.text, r.url, headers, timeout)
+        if reason is None:
+            return None
+        first_fail = first_fail or reason
+    return first_fail
 
 
 def check_track(track: Track, timeout: float = 12.0, deep: bool = False) -> CheckResult:
