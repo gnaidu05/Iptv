@@ -372,6 +372,16 @@ def main() -> int:
     refresh_channel_meta(
         {t.attributes.get("tvg-id", "") for t in pool if t.attributes.get("tvg-id")})
 
+    # refresh per-channel source overrides from iptv-org (swap feeds that no
+    # longer play globally for its verified H.264 ones) before the STB build
+    # applies them. Never fatal — a failure just leaves overrides.json as-is.
+    try:
+        subprocess.run(
+            [sys.executable, os.path.join(ROOT, "scripts", "refresh_overrides.py")],
+            check=True, timeout=600)
+    except Exception as e:  # pragma: no cover - best effort
+        print(f"override refresh skipped: {e}")
+
     # regenerate the STB channel database (reads india-active.m3u)
     subprocess.run([sys.executable, os.path.join(ROOT, "webstb", "build.py")], check=True)
 
