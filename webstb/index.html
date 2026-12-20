@@ -2146,6 +2146,9 @@ function homeRowDefs(cap){
   add('Live News', byCat('News'), true);
   add('Your Favourites', CH.filter(function(c){return favs.has(c.num)&&hubPlayable(c)}));
   add('Continue Watching', watchHist.map(byNum).filter(function(c){return c&&hubPlayable(c)}));
+  // DD Free Dish (free-to-air) up top: these are reliably free, H.264 and not
+  // geo/pay-locked, so they play on every device — the dependable default.
+  if(CH.some(function(c){return c.fd})) add('DD Free Dish · Free-to-Air 📡', CH.filter(function(c){return c.fd&&hubPlayable(c)}));
   add('Trending Movies', byCat('Movies'));
   if(typeof VOD!=='undefined'&&VOD.length)rows.push({title:'Free Movies · On Demand 🎬',items:VOD.slice(0,cap),vod:true});
   if(typeof SERIES!=='undefined'&&SERIES.length)rows.push({title:'Free Series · On Demand 📺',items:SERIES.slice(0,cap),series:true});
@@ -2159,7 +2162,6 @@ function homeRowDefs(cap){
   add('Knowledge & Docs', byCat('Documentary'));
   add('Lifestyle', byCat('Lifestyle'));
   add('LIVE Sports Channels', byCat('Sports'), true);
-  if(CH.some(function(c){return c.fd})) add('DD Free Dish', CH.filter(function(c){return c.fd&&hubPlayable(c)}));
   if(CH.some(function(c){return c.geo})) add('India ⭐ · best on an Indian connection', CH.filter(function(c){return c.geo}));
   return rows;
 }
