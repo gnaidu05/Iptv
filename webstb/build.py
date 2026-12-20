@@ -486,8 +486,14 @@ def main() -> int:
             ch["fd"] = 1
         channels.append(ch)
 
-    # India geo-blocked channels (403/401 from CI, usually work from India) —
-    # appended as a separate, flagged group so they surface in their own tab.
+    # India geo-blocked channels (403/401 from CI, usually work from India).
+    # Served to the app as ordinary channels — NOT hidden in a separate "geo"
+    # tab and NOT forced through the proxy. The app's audience is in India, so
+    # the player tries the stream directly first (the viewer's own Indian IP
+    # reaches a geo stream that has CORS) and only falls back to the CORS proxy
+    # — a Cloudflare Worker that also runs at the edge nearest the viewer, i.e.
+    # in India — when the direct fetch is blocked by a missing CORS header.
+    # Direct-first avoids breaking CORS streams that reject datacenter IPs.
     geo_n = 0
     if os.path.exists(GEO_PLAYLIST):
         geo = dedupe(list(m3u.parse_file(GEO_PLAYLIST)))
@@ -509,7 +515,6 @@ def main() -> int:
                     "group": ggroup,
                     "tvgId": a.get("tvg-id", ""),
                     "lang": lang_of(gname, track.path, ggroup, a.get("tvg-id", "")),
-                    "geo": 1,
                 }
             )
         geo_n = len(geo)
