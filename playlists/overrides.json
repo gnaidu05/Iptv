@@ -3,5 +3,141 @@
   "SunSurya.in@HD": {
     "url": "https://indo51.gcdn.co/MALYLAM-SuryaHD/index.m3u8",
     "note": "H.264 Malayalam Surya (HEVC/HDR cloudfront feed can't decode on some phone browsers)"
+  },
+  "DDArunPrabha.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/32/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDBangla.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/37/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDChandana.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/28/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDHimachalPradesh.in@SD": {
+    "url": "https://fta.ektv.in/live/575/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDJharkhand.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/1617/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDKashir.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/16/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDNational.in@HD": {
+    "url": "https://cdn.pishow.tv/ott/live/11/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDNews.in@HD": {
+    "url": "https://mumbai-edge.smartplaytv.in/DDNews/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDOdia.in@SD": {
+    "url": "https://fta.ektv.in/live/384/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "DDSaptagiri.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/22/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "JaihindTV.in@SD": {
+    "url": "https://fta.ektv.in/live/700/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "JK24x7News.in@SD": {
+    "url": "https://samitaorigin.tangotv.in/JKL24X7NEWS/SAMITAORIGIN/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "KTVBangla.in@SD": {
+    "url": "https://stream.ottlive.co.in/ktvbangla/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "NamdhariTV.in@SD": {
+    "url": "https://samitaorigin.tangotv.in/NAMDHARICHANNEL/SAMITAORIGIN/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "Nepal1.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/1490/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "News7Tamil.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/1498/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "NewsNation.in@SD": {
+    "url": "https://cc-52950m0v2qv0p.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-52950m0v2qv0p/nntv/national/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "PolimerNews.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/1245/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "PTCPunjabi.in@HD": {
+    "url": "https://cdn.pishow.tv/ott/live/1604/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "PulariTV.in@SD": {
+    "url": "https://mumbai-edge.smartplaytv.in/PulariTV/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "ReporterTV.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/1510/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "SansadTV2.in@HD": {
+    "url": "https://cdn.pishow.tv/ott/live/39/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "TheMovieClub.in@HD": {
+    "url": "https://mumbai-edge.smartplaytv.in/TheMovieClub/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "ZeeBusiness.in@SD": {
+    "url": "https://vg-zeefta.akamaized.net/ptnr-yupptv/title-zee_business/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/af1b3fa3-f56d-4741-9c63-78409a798988/main.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "Network10.in@SD": {
+    "url": "https://mumbai-edge.smartplaytv.in/Network10/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "CVROMSpiritual.in@SD": {
+    "url": "https://fta.ektv.in/live/705/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "PeaceofMindTV.in@SD": {
+    "url": "https://fta.ektv.in/live/170/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "ETVBeats.in@HD": {
+    "url": "https://cc-szivnms4rlah6.akamaized.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-szivnms4rlah6/WWBI/Amagi/ETV_Music_IN/playlist.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "B4UMovies.in@India": {
+    "url": "https://cdn.pishow.tv/ott/live/419/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "ShemarooJosh.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/337/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "7XMusic.in@SD": {
+    "url": "https://7xshreeshyam.akamaized.net/7XPunjabi/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "PuthiyaThalaimurai.in@SD": {
+    "url": "https://cdn.pishow.tv/ott/live/1261/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "Travelxp.in@4KHDR": {
+    "url": "https://amg00416-amg00416c9-samsung-in-4882.playouts.now.amagi.tv/playlist/amg00416-travelxp-travelxphd-samsungin/playlist.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
+  "ZeeCinema.in@SD": {
+    "url": "https://j6nfugukcl.gpcdn.net/tile_5/master.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
   }
 }
