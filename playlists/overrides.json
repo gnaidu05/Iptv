@@ -92,6 +92,10 @@
     "url": "https://cdn.pishow.tv/ott/live/1604/master.m3u8",
     "note": "iptv-org globally-reachable H.264 source"
   },
+  "RPlus.in@SD": {
+    "url": "https://vglivessai.akamaized.net/sg/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/e5dcc9dc-3a33-4b19-a361-5a5b3aa022f7/index.m3u8",
+    "note": "iptv-org globally-reachable H.264 source"
+  },
   "ReporterTV.in@SD": {
     "url": "https://cdn.pishow.tv/ott/live/1510/master.m3u8",
     "note": "iptv-org globally-reachable H.264 source"
