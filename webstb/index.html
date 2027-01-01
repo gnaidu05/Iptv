@@ -971,6 +971,10 @@ function jioLoadChannels(){
 }
 // Resolve + play a Jio channel (called from playChannel when c.jio).
 function jioResolve(c){ return jioPost('/jio/play',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}); }
+// On-screen diagnostic: shows what the Jio CDN returns to the proxy.
+function jioDiag(c){ var nm=document.getElementById('pnosigmsg'); if(!nm)return;
+  jioPost('/jio/play?diag=1',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}).then(function(j){ var d=(j&&j.diag)||{};
+    nm.innerHTML+='<br><span style="font-size:11px;opacity:.85;display:block;margin-top:8px;word-break:break-all">DIAG · '+(d.type||'?')+' · stream='+(d.streamStatus||d.streamErr||'?')+' · ct='+(d.streamCt||'-')+' · enc='+(d.streamEnc||'-')+' · len='+(d.streamLen||0)+' · hdnea='+(d.hasHdnea?'y':'n')+'<br>host='+esc(d.streamHost||'?')+'<br>snippet: '+esc((d.snippet||'').slice(0,130))+'</span>'; }).catch(function(){}); }
 /* ---- Jio sign-in UI ---- */
 var jioNum='';
 function openJio(){ var e=document.getElementById('jio'); if(!e)return; jioShowStep(1); e.classList.add('show'); setTimeout(function(){var i=document.getElementById('jioNum');if(i)i.focus()},100); }
@@ -1312,10 +1316,10 @@ function playJioDrm(c,d){
       if(u.indexOf(PROXY+'/jio/')===0) return;  // already proxied
       req.uris[0]=PROXY+'/jio/m?u='+encodeURIComponent(jioAddTok(u,d.hdnea));
     });
-    jioShaka.addEventListener('error',function(ev){ var code=(ev&&ev.detail&&ev.detail.code)||'?'; if(nm)nm.innerHTML='<b>DRM error</b> — playback failed (code '+code+').'; pStatus('nosignal'); });
+    jioShaka.addEventListener('error',function(ev){ var code=(ev&&ev.detail&&ev.detail.code)||'?'; if(nm)nm.innerHTML='<b>DRM error</b> — playback failed (code '+code+').'; pStatus('nosignal'); jioDiag(c); });
     pStatus('tuning','Tuning <b>'+esc(c.name)+'</b> (DRM)…');
     jioShaka.load(d.mpd).then(function(){ pStatus('off'); v.play().catch(function(){}); })
-      .catch(function(err){ var code=(err&&err.code)||'?'; if(nm)nm.innerHTML='<b>Couldn’t start</b> — DRM channel failed (code '+code+'). It may not be in your plan.'; pStatus('nosignal'); });
+      .catch(function(err){ var code=(err&&err.code)||'?'; if(nm)nm.innerHTML='<b>Couldn’t start</b> — DRM channel failed (code '+code+'). It may not be in your plan.'; pStatus('nosignal'); jioDiag(c); });
   }).catch(function(){ if(nm)nm.innerHTML='<b>Player unavailable</b> — couldn’t load the DRM player (no connection?).'; pStatus('nosignal'); });
 }
 
@@ -1425,7 +1429,7 @@ function playChannel(n){
       if(!d||!d.ok){ if(nm)nm.innerHTML='<b>'+esc((d&&d.error)||'Not available')+'</b> — this channel may not be in your Jio plan.'; pStatus('nosignal'); return; }
       if(d.type==='drm'){ if(!d.key){ if(nm)nm.innerHTML='<b>DRM channel</b> — no licence key returned.'; pStatus('nosignal'); return; } playJioDrm(c,d); return; }
       var hurl=PROXY+'/jio/m?u='+encodeURIComponent(d.url);
-      tune(jv,hurl,null,function(){pStatus('off');jv.play().catch(function(){})},function(){ if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Jio channel.'; pStatus('nosignal'); });
+      tune(jv,hurl,null,function(){pStatus('off');jv.play().catch(function(){})},function(){ if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Jio channel.'; pStatus('nosignal'); jioDiag(c); });
     }).catch(function(){ clearTimeout(jt); pStatus('nosignal'); });
     return;
   }

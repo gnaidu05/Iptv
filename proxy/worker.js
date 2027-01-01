@@ -207,6 +207,26 @@ export default {
         const hdnea = grab(hls) || grab(d.result) || grab(mpd) || d.hdnea || "";
         const withTok = (u) => { if (!u || !hdnea || u.indexOf("hdnea=") >= 0) return u; return u + (u.indexOf("?") >= 0 ? "&" : "?") + "hdnea=" + hdnea; };
         mpd = withTok(mpd); key = withTok(key);
+        // Diagnostic: report what geturl returned and what the stream CDN serves
+        // when the proxy fetches it (status + first bytes), to pinpoint failures.
+        if (here.searchParams.get("diag")) {
+          const probe = mpd || withTok(hls) || "";
+          const diag = { geturlCode: d.code, geturlMsg: d.message, type: mpd ? "drm" : (hls ? "hls" : "none"), hasHdnea: !!hdnea, keyHost: "" };
+          try { diag.streamHost = probe ? new URL(probe).host : ""; } catch {}
+          try { diag.keyHost = key ? new URL(key).host : ""; } catch {}
+          if (probe) {
+            try {
+              const pr = await fetch(probe, { headers: { "User-Agent": JIO_UA, Accept: "*/*" }, redirect: "follow" });
+              diag.streamStatus = pr.status;
+              diag.streamCt = pr.headers.get("Content-Type") || "";
+              diag.streamEnc = pr.headers.get("Content-Encoding") || "";
+              const t = await pr.text();
+              diag.streamLen = t.length;
+              diag.snippet = t.slice(0, 180);
+            } catch (e) { diag.streamErr = String(e && e.message || e); }
+          }
+          return jjson({ ok: true, diag });
+        }
         if (mpd) return jjson({ ok: true, type: "drm", mpd, key, hdnea });
         if (hls) return jjson({ ok: true, type: "hls", url: withTok(hls), hdnea });
         return jjson({ ok: false, error: d.message || "no stream (channel not in your plan?)", code: d.code || r.status }, 403);
