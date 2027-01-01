@@ -516,7 +516,8 @@
   .htab{flex:0 0 auto;display:flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:19px;
     border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
   .htab svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
-  .htab.on{color:#fff;border-color:transparent;background:var(--grad)}
+  .htab.on{color:#fff;border-color:transparent;background:var(--grad);box-shadow:0 6px 16px rgba(124,92,255,.35)}
+  .htab .tick{width:15px;height:15px;opacity:.95}
   @media (min-width:900px){.hub-bar{padding-left:32px;padding-right:32px}.hub-tabs{padding-left:32px;padding-right:32px}}
   .hub-logo{display:flex;align-items:center;gap:9px;margin-right:auto}
   .hub-logo .bloom{width:30px;height:30px}
@@ -555,16 +556,19 @@
   .hh-dots i.on{background:#fff;width:18px;border-radius:4px}
 
   /* rows */
-  .hrow{margin:18px 0 2px}
-  .hrow-h{display:flex;align-items:center;gap:8px;padding:0 18px 10px;font-size:18px;font-weight:800;color:#fff}
+  .hrow{margin:22px 0 2px}
+  .hrow-h{display:flex;align-items:center;gap:9px;padding:0 18px 11px;font-size:18.5px;font-weight:800;color:#fff;letter-spacing:.2px}
+  html:not(.tv) .hrow-h::before{content:"";width:4px;height:17px;border-radius:3px;background:var(--grad);flex:0 0 auto}
   .hrow-t{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 16px 8px;scrollbar-width:none;scroll-snap-type:x proximity}
   .hrow-t::-webkit-scrollbar{display:none}
 
-  .htile{flex:0 0 auto;width:158px;cursor:pointer;scroll-snap-align:start;transition:transform .14s}
+  .htile{flex:0 0 auto;width:160px;cursor:pointer;scroll-snap-align:start;transition:transform .16s ease}
   .htile:active{transform:scale(.97)}
-  .htile-art{position:relative;height:94px;border-radius:14px;overflow:hidden;display:grid;place-items:center;
-    border:1px solid var(--line)}
-  .htile-art img{max-width:66%;max-height:62%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+  @media (hover:hover){.htile:hover{transform:translateY(-4px)} .htile:hover .htile-art{border-color:var(--line2);box-shadow:0 12px 26px rgba(0,0,0,.5)}}
+  .htile-art{position:relative;height:98px;border-radius:16px;overflow:hidden;display:grid;place-items:center;
+    border:1px solid var(--line);box-shadow:0 6px 16px rgba(0,0,0,.3);transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+  .htile-art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 42%,rgba(0,0,0,.14));pointer-events:none}
+  .htile-art img{max-width:68%;max-height:64%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
   .htile-art .ph{font-size:30px;font-weight:900;color:#fff;opacity:.92}
   .htile-live{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;background:rgba(0,0,0,.45);
     border-radius:20px;padding:3px 8px;font-size:9.5px;font-weight:800;letter-spacing:.6px;color:#fff}
@@ -578,8 +582,8 @@
   .vtile-art img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover;filter:none}
   .vtile-play{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.85);background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.4))}
   .vtile-free{position:absolute;left:8px;top:8px;background:var(--p3);color:#fff;font-size:9.5px;font-weight:800;border-radius:6px;padding:1px 6px;letter-spacing:.5px}
-  .htile-nm{font-size:13.5px;font-weight:700;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .htile-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .htile-nm{font-size:14px;font-weight:700;margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.1px}
+  .htile-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 
   /* circular tiles (news / sports) */
   .hrow.circ .hrow-t{gap:16px}
@@ -971,10 +975,16 @@ function jioLoadChannels(){
 }
 // Resolve + play a Jio channel (called from playChannel when c.jio).
 function jioResolve(c){ return jioPost('/jio/play',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}); }
-// On-screen diagnostic: shows what the Jio CDN returns to the proxy.
-function jioDiag(c){ var nm=document.getElementById('pnosigmsg'); if(!nm)return;
+// Diagnostic: logs what the Jio CDN returns to the proxy (console + native log).
+// Only renders on the error screen when AURA_DEBUG is on — normal users never
+// see the technical text.
+function auraLog(msg){ try{ if(window.console)console.log('[aura]',msg); }catch(e){} try{ if(window.AuraShell&&AuraShell.log)AuraShell.log(msg); }catch(e){} }
+function jioDiag(c){
   jioPost('/jio/play?diag=1',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}).then(function(j){ var d=(j&&j.diag)||{};
-    nm.innerHTML+='<br><span style="font-size:11px;opacity:.85;display:block;margin-top:8px;word-break:break-all">DIAG · '+(d.type||'?')+' · stream='+(d.streamStatus||d.streamErr||'?')+' · ct='+(d.streamCt||'-')+' · enc='+(d.streamEnc||'-')+' · len='+(d.streamLen||0)+' · hdnea='+(d.hasHdnea?'y':'n')+'<br>host='+esc(d.streamHost||'?')+'<br>snippet: '+esc((d.snippet||'').slice(0,130))+'</span>'; }).catch(function(){}); }
+    var line='DIAG · '+(d.type||'?')+' · stream='+(d.streamStatus||d.streamErr||'?')+' · ct='+(d.streamCt||'-')+' · enc='+(d.streamEnc||'-')+' · len='+(d.streamLen||0)+' · hdnea='+(d.hasHdnea?'y':'n')+' · host='+(d.streamHost||'?')+' · '+((d.snippet||'').slice(0,80));
+    auraLog(line);
+    if(AURA_DEBUG){ var nm=document.getElementById('pnosigmsg'); if(nm)nm.innerHTML+='<br><span style="font-size:11px;opacity:.85;display:block;margin-top:8px;word-break:break-all">'+esc(line)+'</span>'; }
+  }).catch(function(){}); }
 /* ---- Sign-in UI (shared by Jio + Airtel) ---- */
 var jioNum='', authProvider='jio';
 function openAuth(provider){ authProvider=provider||'jio'; var e=document.getElementById('jio'); if(!e)return;
@@ -1064,6 +1074,10 @@ function openAirtelTV(){ if(atvSignedIn()){ if(!ATV_CH.length){ atvLoadChannels(
 var PROXY_DEFAULT='https://aura-proxy.gnaidu05.workers.dev';
 var _qs=new URLSearchParams(location.search);
 var PLAYALL=(_qs.get('app')==='1')||window.AURA_PLAYALL===true;
+// Debug flag: when off (the default), technical diagnostics never render on
+// screen — they still go to the console / native log. Turn on with ?debug=1 or
+// localStorage.aura_debug='1'.
+var AURA_DEBUG=(function(){ try{ return _qs.get('debug')==='1'||localStorage.getItem('aura_debug')==='1'; }catch(e){ return false; } })();
 // The native Android shell injects window.AuraShell and re-fetches cross-origin
 // requests itself (adding CORS), so it needs no web proxy. A plain browser does
 // — even at ?app=1 (which only sets the phone UI). Gate the CORS proxy on the
@@ -1341,9 +1355,20 @@ function loadShaka(){ if(window.shaka)return Promise.resolve(); if(_shakaP)retur
   _shakaP=new Promise(function(res,rej){ var s=document.createElement('script'); s.src=SHAKA_URL; s.async=true; s.onload=res; s.onerror=function(){_shakaP=null;rej()}; document.head.appendChild(s); });
   return _shakaP; }
 function jioAddTok(u,tok){ if(!tok||!u||u.indexOf('hdnea=')>=0)return u; return u+(u.indexOf('?')>=0?'&':'?')+'hdnea='+tok; }
+// Probe whether this browser/WebView actually exposes Widevine EME. Result is
+// logged (not shown) so we can tell a CDM-missing device from a config problem.
+function widevineProbe(){
+  try{
+    if(!navigator.requestMediaKeySystemAccess){ auraLog('widevine: no requestMediaKeySystemAccess'); return; }
+    navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{initDataTypes:['cenc'],videoCapabilities:[{contentType:'video/mp4;codecs="avc1.42E01E"'}]}])
+      .then(function(){ auraLog('widevine: AVAILABLE'); })
+      .catch(function(e){ auraLog('widevine: UNAVAILABLE ('+(e&&e.name||e)+')'); });
+  }catch(e){ auraLog('widevine: probe error '+e); }
+}
 function playJioDrm(c,d){
   var v=document.getElementById('video'); destroyHls(v);
   var nm=document.getElementById('pnosigmsg');
+  widevineProbe();
   loadShaka().then(function(){
     // Install Shaka's polyfills (incl. the EME adapters) BEFORE any Widevine
     // check — without this, Android WebViews report no key system (Shaka 6001).
@@ -2443,6 +2468,7 @@ function buildHub(){
   host.innerHTML=''+
     '<div class="hub-head">'+
     '<div class="hub-bar"><div class="hub-logo"><svg class="bloom"><use href="#bloom"/></svg><b>Aura</b></div>'+
+      '<button class="hub-ic" id="hubFav" title="Favourites"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg></button>'+
       '<button class="hub-ic" id="hubSearch" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></button>'+
       '<button class="hub-ic" id="hubHelp" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 00-2.3-1.3L13.7 2h-3.4l-.4 2.4a7 7 0 00-2.3 1.3L5.3 4.8l-2 3.4 2 1.5A7 7 0 005 12a7 7 0 00.1 1.3l-2 1.5 2 3.4 2.3-.9a7 7 0 002.3 1.3l.4 2.4h3.4l.4-2.4a7 7 0 002.3-1.3l2.3.9 2-3.4-2-1.5A7 7 0 0019 12z"/></svg></button></div>'+
       '<div class="hub-tabs" id="hubTabs"></div>'+
@@ -2465,14 +2491,16 @@ function buildHub(){
 
   document.getElementById('hubSearch').onclick=openSearch;
   document.getElementById('hubHelp').onclick=openHelp;
+  var hf=document.getElementById('hubFav'); if(hf)hf.onclick=toggleHubFavView;
+  syncHubFavBtn();
   renderHubRows();
 }
 // Top navigation tabs (Vistaar-style).
-var HUB_TABS=[['home','Home'],['jio','Jio TV'],['atv','Airtel'],['free','Free TV'],['hd','HD'],['guide','Guide'],['fav','Favourites']];
+var HUB_TABS=[['home','Home'],['jio','Jio TV'],['atv','Airtel'],['free','Free TV'],['guide','Guide']];
 function renderTabs(){
   var host=document.getElementById('hubTabs'); if(!host)return; host.innerHTML='';
   HUB_TABS.forEach(function(t){
-    var b=document.createElement('button'); b.className='htab'+((hubTab===t[0]||(t[0]==='fav'&&hubFavView))?' on':'');
+    var b=document.createElement('button'); b.className='htab'+((hubTab===t[0]&&!hubFavView)?' on':'');
     b.textContent=t[1];
     var tick='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>';
     if((t[0]==='jio'&&jioSignedIn())||(t[0]==='atv'&&atvSignedIn()))b.innerHTML=tick+t[1];

@@ -47,7 +47,9 @@ public class MainActivity extends Activity {
 
     private void showStatus(String msg) {
         if (status == null) return;
-        status.setText("Aura v" + appVersionName() + "\n" + msg);
+        // Clean, user-facing text only — no version/timing/progress numbers
+        // (those go to logcat + the /log report, not the screen).
+        status.setText(msg);
         status.setVisibility(View.VISIBLE);
     }
 
@@ -68,8 +70,8 @@ public class MainActivity extends Activity {
         // Show the load result on screen briefly (readable even without logs),
         // then hide the overlay.
         long loadMs = (createdAt > 0) ? (android.os.SystemClock.elapsedRealtime() - createdAt) : -1;
-        showStatus("Loaded in " + loadMs + " ms (" + paintVia + ")\n" + loadSummary());
-        ui.postDelayed(new Runnable() { @Override public void run() { hideStatus(); } }, 7000);
+        // Page is up — just clear the overlay (no on-screen timing/debug text).
+        hideStatus();
         // Force the WebView to recomposite its surface — some TV panels show a
         // black WebView until something triggers a redraw.
         if (view != null) {
@@ -336,7 +338,7 @@ public class MainActivity extends Activity {
         // failed load is never just a black screen). The version is shown large
         // so the running build is verifiable on screen.
         status = new TextView(this);
-        status.setText("Aura v" + appVersionName() + "\nLoading…");
+        status.setText("Loading…");
         status.setTextColor(Color.parseColor("#e7ecf5"));
         status.setTextSize(26);
         status.setGravity(Gravity.CENTER);
@@ -371,7 +373,7 @@ public class MainActivity extends Activity {
         // If it's still loading at 9s, show the timeline on screen so the state
         // is readable even when the network log can't get through.
         ui.postDelayed(new Runnable() {
-            @Override public void run() { if (!pageFinished) showStatus("Still loading…\n" + loadSummary()); }
+            @Override public void run() { if (!pageFinished) showStatus("Still loading…"); }
         }, 9000);
 
         // Stall recovery: if the page still hasn't painted after 35s, reload it
@@ -591,7 +593,7 @@ public class MainActivity extends Activity {
         public void onProgressChanged(WebView view, int newProgress) {
             if (newProgress > 0 && tFirstProgress == 0) tFirstProgress = since();
             if (newProgress > maxProgress) maxProgress = newProgress;
-            if (!pageFinished) showStatus("Loading… " + newProgress + "%");
+            if (!pageFinished) showStatus("Loading…");
             // The page is actually downloading/parsing — don't let the watchdog
             // reload it (reloading a slow-but-working load only makes it slower).
             if (newProgress >= 10 && !pageFinished) ui.removeCallbacks(watchdog);
