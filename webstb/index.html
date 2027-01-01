@@ -1311,7 +1311,8 @@ function playJioDrm(c,d){
     jioShaka.configure({ drm:{ servers:{ 'com.widevine.alpha': lic } }, streaming:{ bufferingGoal:20, rebufferingGoal:4 } });
     jioShaka.getNetworkingEngine().registerRequestFilter(function(type,req){
       var RT=shaka.net.NetworkingEngine.RequestType;
-      if(type===RT.LICENSE) return;            // licence goes straight to /jio/license
+      if(type===RT.LICENSE) return;            // licence goes via /jio/license (Worker)
+      if(NATIVE_APP) return;                    // native app: real URLs, fetched on-device
       var u=req.uris[0]||'';
       if(u.indexOf(PROXY+'/jio/')===0) return;  // already proxied
       req.uris[0]=PROXY+'/jio/m?u='+encodeURIComponent(jioAddTok(u,d.hdnea));
@@ -1428,7 +1429,10 @@ function playChannel(n){
       var nm=document.getElementById('pnosigmsg');
       if(!d||!d.ok){ if(nm)nm.innerHTML='<b>'+esc((d&&d.error)||'Not available')+'</b> — this channel may not be in your Jio plan.'; pStatus('nosignal'); return; }
       if(d.type==='drm'){ if(!d.key){ if(nm)nm.innerHTML='<b>DRM channel</b> — no licence key returned.'; pStatus('nosignal'); return; } playJioDrm(c,d); return; }
-      var hurl=PROXY+'/jio/m?u='+encodeURIComponent(d.url);
+      // In the native app, play the real Jio URL directly — the Android shell
+      // fetches it on-device (on your Jio IP), where the CDN allows it. In a
+      // plain browser, route via the Worker (which Jio's CDN blocks — app only).
+      var hurl=NATIVE_APP?d.url:(PROXY+'/jio/m?u='+encodeURIComponent(d.url));
       tune(jv,hurl,null,function(){pStatus('off');jv.play().catch(function(){})},function(){ if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Jio channel.'; pStatus('nosignal'); jioDiag(c); });
     }).catch(function(){ clearTimeout(jt); pStatus('nosignal'); });
     return;

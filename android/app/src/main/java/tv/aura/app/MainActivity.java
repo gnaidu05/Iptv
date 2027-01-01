@@ -186,6 +186,21 @@ public class MainActivity extends Activity {
     private static final String UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/125.0 Safari/537.36";
+    // Jio streams must be fetched with the Jio player User-Agent, on this device's
+    // own (residential/Jio) IP — Jio's stream CDN returns 451 to datacenter proxies
+    // but serves on-network requests fine. The __hdnea__ cookie the manifest sets
+    // must then be replayed on every segment request.
+    private static final String JIO_UA =
+            "plaYtv/7.1.8 (Linux;Android 8.1.0) ExoPlayerLib/2.11.7";
+    private volatile String jioHdnea = null;   // last __hdnea__ cookie from a Jio manifest
+
+    /** Jio stream/segment CDNs that fence to on-network IPs and need the Jio UA. */
+    private static boolean isJioStream(String host) {
+        if (host == null) return false;
+        host = host.toLowerCase();
+        return host.endsWith(".cdn.jio.com") || host.endsWith(".jio.com")
+                || host.contains("jiotvbpk") || host.contains("jiotv");
+    }
 
     private WebView web;
     private FrameLayout root;
@@ -410,21 +425,58 @@ public class MainActivity extends Activity {
             }
             if (!"GET".equalsIgnoreCase(method)) return null;
 
+            boolean jio = isJioStream(host);
+
             HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
             c.setInstanceFollowRedirects(true);
             c.setConnectTimeout(12000);
             c.setReadTimeout(20000);
             c.setRequestMethod("GET");
-            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("User-Agent", jio ? JIO_UA : UA);
             c.setRequestProperty("Accept", "*/*");
-            c.setRequestProperty("Referer", scheme + "://" + host + "/");
             Map<String, String> rh = req.getRequestHeaders();
+            if (jio) {
+                // Jio: no Referer/Origin, identity encoding, and replay the
+                // __hdnea__ cookie the manifest handed us on every segment.
+                c.setRequestProperty("Accept-Encoding", "identity");
+                if (jioHdnea != null) c.setRequestProperty("Cookie", jioHdnea);
+                // forward any auth headers the web app attached (tokens, etc.)
+                if (rh != null) for (Map.Entry<String, String> e : rh.entrySet()) {
+                    String k = e.getKey();
+                    if (k == null) continue;
+                    String kl = k.toLowerCase();
+                    if (kl.equals("host") || kl.equals("origin") || kl.equals("referer")
+                            || kl.equals("user-agent") || kl.equals("accept-encoding")
+                            || kl.equals("cookie") || kl.equals("connection")) continue;
+                    c.setRequestProperty(k, e.getValue());
+                }
+            } else {
+                c.setRequestProperty("Referer", scheme + "://" + host + "/");
+            }
             if (rh != null && rh.get("Range") != null) c.setRequestProperty("Range", rh.get("Range"));
             c.connect();
 
             int code = c.getResponseCode();
             String reason = c.getResponseMessage();
             if (reason == null || reason.isEmpty()) reason = "OK";
+
+            // Capture a fresh __hdnea__ cookie from a Jio manifest/segment response
+            // so later segment requests authenticate.
+            if (jio) {
+                try {
+                    java.util.Map<String, java.util.List<String>> hf = c.getHeaderFields();
+                    if (hf != null) for (Map.Entry<String, java.util.List<String>> e : hf.entrySet()) {
+                        if (e.getKey() == null || !e.getKey().equalsIgnoreCase("Set-Cookie")) continue;
+                        for (String sc : e.getValue()) {
+                            if (sc != null && sc.contains("__hdnea__=")) {
+                                int i = sc.indexOf("__hdnea__=");
+                                int j = sc.indexOf(';', i);
+                                jioHdnea = (j > 0 ? sc.substring(i, j) : sc.substring(i)).trim();
+                            }
+                        }
+                    }
+                } catch (Exception ignored) { }
+            }
 
             String ctype = c.getContentType();
             String mime = "application/octet-stream";
