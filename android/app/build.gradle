@@ -13,11 +13,27 @@ android {
         // essentially every Android phone and TV still in use.
         minSdk 21
         targetSdk 34
-        versionCode 11
-        versionName "2.0"
+        versionCode 12
+        versionName "2.1"
+    }
+
+    signingConfigs {
+        // A fixed, committed debug keystore so every CI build is signed with the
+        // SAME key. Without this, Gradle generates a random debug key per build,
+        // which changes the APK signature each time and makes updates fail with
+        // "App not installed". The password is the conventional public debug one.
+        debug {
+            storeFile file('aura-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
             // Debug-signed by default via assembleDebug; release build left
