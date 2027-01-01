@@ -5,22 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aura — Live TV</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#05070e">
+<meta name="theme-color" content="#0a0910">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Aura">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22p%22%20cx%3D%2250%25%22%20cy%3D%2258%25%22%20r%3D%2258%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffe0a0%22/%3E%3Cstop%20offset%3D%2242%25%22%20stop-color%3D%22%23ff9f5c%22/%3E%3Cstop%20offset%3D%2278%25%22%20stop-color%3D%22%23ff5ca8%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23a06bff%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22c%22%20cx%3D%2250%25%22%20cy%3D%2245%25%22%20r%3D%2255%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fff%22/%3E%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23ffe6a0%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ffb14e%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg%20fill%3D%22url%28%23p%29%22%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%280%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%2845%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%2890%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%28135%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%28180%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%28225%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%28270%2032%2032%29%22/%3E%3Cpath%20d%3D%22M32%2032C27%2021%2027%2012%2032%205C37%2012%2037%2021%2032%2032Z%22%20transform%3D%22rotate%28315%2032%2032%29%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%226.4%22%20fill%3D%22url%28%23c%29%22/%3E%3C/svg%3E">
 <style>
   :root{
-    --bg:#05070e; --bg2:#080b14; --rail:#070912; --card:#0e1322; --card2:#0b0f1b;
-    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
-    --txt:#eef2f8; --muted:#8b95ab; --dim:#5c657a;
-    --p1:#7c5cff; --p2:#4d7cff; --p3:#ff5ca8;
-    --live:#38e07b; --warn:#ffcf5a; --danger:#ff5a6a; --info:#4d7cff;
-    --grad:linear-gradient(120deg,var(--p1),var(--p2) 55%,var(--p3));
-    --radius:16px; --shadow:0 20px 60px rgba(0,0,0,.5);
+    /* "Aura at dusk": warm ink base + the bloom's own sunset gradient (amber →
+       pink → violet), so the theme matches the logo instead of a generic
+       cold purple/blue. Colourful channel logos pop against the warm-neutral dark. */
+    --bg:#0a0910; --bg2:#0e0c16; --rail:#0a0910; --card:#18131f; --card2:#120e19;
+    --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.15);
+    --txt:#f3eff7; --muted:#9a91a6; --dim:#615a6d;
+    --p1:#ffb15c; --p2:#ff6fae; --p3:#a06bff;   /* amber · pink · violet (the bloom) */
+    --live:#36e0a0; --warn:#ffcf5a; --danger:#ff5a6a; --info:#ff6fae;
+    --grad:linear-gradient(120deg,#ffb15c,#ff6fae 52%,#a06bff);
+    --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+    --radius:16px; --shadow:0 24px 64px rgba(0,0,0,.55);
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -513,15 +520,15 @@
   /* top navigation tabs (Vistaar-style) */
   .hub-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 16px 11px;scrollbar-width:none}
   .hub-tabs::-webkit-scrollbar{display:none}
-  .htab{flex:0 0 auto;display:flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:19px;
-    border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+  .htab{flex:0 0 auto;display:flex;align-items:center;gap:7px;height:38px;padding:0 17px;border-radius:19px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);font-family:var(--display);font-size:14.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background .15s}
   .htab svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
-  .htab.on{color:#fff;border-color:transparent;background:var(--grad);box-shadow:0 6px 16px rgba(124,92,255,.35)}
+  .htab.on{color:#fff;border-color:transparent;background:var(--grad);box-shadow:0 6px 18px rgba(255,111,174,.32);font-weight:700;text-shadow:0 1px 4px rgba(90,20,60,.4)}
   .htab .tick{width:15px;height:15px;opacity:.95}
   @media (min-width:900px){.hub-bar{padding-left:32px;padding-right:32px}.hub-tabs{padding-left:32px;padding-right:32px}}
   .hub-logo{display:flex;align-items:center;gap:9px;margin-right:auto}
   .hub-logo .bloom{width:30px;height:30px}
-  .hub-logo b{font-weight:900;font-size:20px;letter-spacing:.5px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hub-logo b{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:-.3px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
   .hub-ic{width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:rgba(255,255,255,.04);
     display:grid;place-items:center;color:var(--txt);cursor:pointer}
   .hub-ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
@@ -549,7 +556,7 @@
   .hh-logo img{max-width:84%;max-height:80%;object-fit:contain}
   .hh-in{position:relative;z-index:2;max-width:78%}
   .hh-tag{display:inline-flex;align-items:center;gap:6px;color:var(--live);font-weight:800;font-size:11px;letter-spacing:1.5px}
-  .hh-nm{font-size:26px;font-weight:900;line-height:1.05;margin:6px 0 4px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+  .hh-nm{font-family:var(--display);font-size:29px;font-weight:800;line-height:1.02;letter-spacing:-.5px;margin:6px 0 4px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
   .hh-sub{color:#dfe5f0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 6px rgba(0,0,0,.6)}
   .hh-dots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
   .hh-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.4)}
@@ -557,7 +564,7 @@
 
   /* rows */
   .hrow{margin:22px 0 2px}
-  .hrow-h{display:flex;align-items:center;gap:9px;padding:0 18px 11px;font-size:18.5px;font-weight:800;color:#fff;letter-spacing:.2px}
+  .hrow-h{display:flex;align-items:center;gap:9px;padding:0 18px 11px;font-family:var(--display);font-size:19px;font-weight:700;color:#fff;letter-spacing:-.2px}
   html:not(.tv) .hrow-h::before{content:"";width:4px;height:17px;border-radius:3px;background:var(--grad);flex:0 0 auto}
   .hrow-t{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 16px 8px;scrollbar-width:none;scroll-snap-type:x proximity}
   .hrow-t::-webkit-scrollbar{display:none}
