@@ -10,7 +10,8 @@
         "Fahadh Faasil"
       ],
       "trailer": "OKBMCL-frPU",
-      "poster": "https://images.metahub.space/poster/medium/tt9179430/img"
+      "poster": "https://images.metahub.space/poster/small/tt9179430/img",
+      "rating": 8.3
     },
     {
       "name": "102 Not Out",
@@ -22,7 +23,8 @@
         "Jimit Trivedi"
       ],
       "trailer": "qrks9Zu0f1w",
-      "poster": "https://images.metahub.space/poster/medium/tt6580564/img"
+      "poster": "https://images.metahub.space/poster/small/tt6580564/img",
+      "rating": 7.4
     },
     {
       "name": "Scam 1992",
@@ -34,7 +36,8 @@
         "Satish Kaushik"
       ],
       "trailer": "ISORfez27og",
-      "poster": "https://images.metahub.space/poster/medium/tt12392504/img"
+      "poster": "https://images.metahub.space/poster/small/tt12392504/img",
+      "rating": 9.2
     },
     {
       "name": "Dashavatar",
@@ -57,7 +60,8 @@
         "Shivani Nagaram"
       ],
       "trailer": "LqnFxEISxjI",
-      "poster": "https://images.metahub.space/poster/medium/tt37962245/img"
+      "poster": "https://images.metahub.space/poster/small/tt37962245/img",
+      "rating": 7.6
     },
     {
       "name": "Kannur Squad",
@@ -69,7 +73,8 @@
         "Azees Nedumangad"
       ],
       "trailer": "xhfDTQucd6M",
-      "poster": "https://images.metahub.space/poster/medium/tt25274786/img"
+      "poster": "https://images.metahub.space/poster/small/tt25274786/img",
+      "rating": 7.6
     },
     {
       "name": "Maanaadu",
@@ -81,7 +86,8 @@
         "Kalyani Priyadarshan"
       ],
       "trailer": "3FuuZU21S80",
-      "poster": "https://images.metahub.space/poster/medium/tt4983780/img"
+      "poster": "https://images.metahub.space/poster/small/tt4983780/img",
+      "rating": 8.2
     },
     {
       "name": "Vada Chennai",
@@ -94,7 +100,8 @@
       ],
       "trailer": "q5GG5HJ1hVk",
       "teaser": true,
-      "poster": "https://images.metahub.space/poster/medium/tt5959980/img"
+      "poster": "https://images.metahub.space/poster/small/tt5959980/img",
+      "rating": 8.4
     },
     {
       "name": "Kartikeya 2",
@@ -106,7 +113,8 @@
         "Anupam Kher"
       ],
       "trailer": "RK5NOo2QELM",
-      "poster": "https://images.metahub.space/poster/medium/tt13664684/img"
+      "poster": "https://images.metahub.space/poster/small/tt13664684/img",
+      "rating": 7.9
     },
     {
       "name": "Ayali",
@@ -130,7 +138,8 @@
         "Meenakshi Chaudhary"
       ],
       "trailer": "yCkl2Z3PBs0",
-      "poster": "https://images.metahub.space/poster/medium/tt31226981/img"
+      "poster": "https://images.metahub.space/poster/small/tt31226981/img",
+      "rating": 6.1
     },
     {
       "name": "Short and Sweet",
@@ -154,7 +163,7 @@
         "Kanwaljeet Singh"
       ],
       "trailer": "GuS6fqL_HfQ",
-      "poster": "https://images.metahub.space/poster/medium/tt27032419/img"
+      "poster": "https://images.metahub.space/poster/small/tt27032419/img"
     },
     {
       "name": "Varshangalkku Shesham",
@@ -166,7 +175,8 @@
         "Kalyani Priyadarshan"
       ],
       "trailer": "50GJ7D_00NA",
-      "poster": "https://images.metahub.space/poster/medium/tt28364355/img"
+      "poster": "https://images.metahub.space/poster/small/tt28364355/img",
+      "rating": 6.6
     },
     {
       "name": "Viduthalai Part 1",
@@ -178,7 +188,8 @@
         "Bhavani Sre"
       ],
       "trailer": "GYeSfq_bj_M",
-      "poster": "https://images.metahub.space/poster/medium/tt11396310/img"
+      "poster": "https://images.metahub.space/poster/small/tt11396310/img",
+      "rating": 8.3
     },
     {
       "name": "2018",
@@ -190,7 +201,8 @@
         "Asif Ali"
       ],
       "trailer": "hwaEIJ32O0Q",
-      "poster": "https://images.metahub.space/poster/medium/tt9006564/img"
+      "poster": "https://images.metahub.space/poster/small/tt9006564/img",
+      "rating": 8.3
     },
     {
       "name": "Taj",
@@ -205,5 +217,511 @@
       "poster": "https://images.metahub.space/poster/medium/tt15752618/img"
     }
   ],
-  "movies": []
+  "movies": [
+    {
+      "name": "DC",
+      "lang": "Tamil",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/dc/SONYLIV_VOD_MOVIE_1090548404",
+      "year": 2026,
+      "id": "tt37501035",
+      "poster": "https://images.metahub.space/poster/small/tt37501035/img",
+      "cast": [
+        "Lokesh Kanagaraj",
+        "Wamiqa Gabbi",
+        "Sanjana"
+      ],
+      "trailer": "4WuvS-w3J10"
+    },
+    {
+      "name": "Jana Nayagan",
+      "lang": "Tamil",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/jana-nayagan/ZEEFIVE_MOVIE_0-0-1z51027985",
+      "year": 2026,
+      "id": "tt33379543",
+      "poster": "https://images.metahub.space/poster/small/tt33379543/img",
+      "cast": [
+        "Joseph Vijay",
+        "Pooja Hegde",
+        "Bobby Deol"
+      ],
+      "trailer": "L81nWRwRmnI"
+    },
+    {
+      "name": "Sirai",
+      "lang": "Tamil",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/sirai/ZEEFIVE_MOVIE_0-0-1z5895270",
+      "year": 2025,
+      "id": "tt35684868",
+      "poster": "https://images.metahub.space/poster/small/tt35684868/img",
+      "cast": []
+    },
+    {
+      "name": "Parasakthi",
+      "lang": "Tamil",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/parasakthi/ZEEFIVE_MOVIE_0-0-1z5902844",
+      "year": 2026,
+      "id": "tt35019998",
+      "poster": "https://images.metahub.space/poster/medium/tt35019998/img",
+      "cast": []
+    },
+    {
+      "name": "Thaai Kizhavi",
+      "lang": "Tamil",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/thaai-kizhavi/HOTSTAR_DTH_MOVIE_1271616921",
+      "year": 2026,
+      "id": "tt39255646",
+      "poster": "https://images.metahub.space/poster/small/tt39255646/img",
+      "cast": [
+        "Radhika Sarathkumar",
+        "Aruldoss",
+        "Ilavarasu"
+      ]
+    },
+    {
+      "name": "Minnale",
+      "lang": "Tamil",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/minnale/RAJTV_MOVIE_619dc3b9bf4a06250cbdfbf6",
+      "year": 2001,
+      "id": "tt0357905",
+      "poster": "https://images.metahub.space/poster/small/tt0357905/img",
+      "cast": [
+        "Madhavan",
+        "Reema Sen",
+        "Abbas"
+      ],
+      "rating": 7.6
+    },
+    {
+      "name": "Haiwaan",
+      "lang": "Hindi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/haiwaan/SONYLIV_VOD_MOVIE_1090559796",
+      "year": 2026,
+      "id": "tt32378175",
+      "poster": "https://images.metahub.space/poster/medium/tt32378175/img",
+      "cast": []
+    },
+    {
+      "name": "Main Actor Nahin Hoon",
+      "lang": "Hindi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/main-actor-nahin-hoon/SHEMAROOME_MOVIE_6b24c1593ba07d1f42a73984",
+      "year": 2026
+    },
+    {
+      "name": "Surrender",
+      "lang": "Hindi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/surrender/ULTRA_MOVIE_6b1faa1ccee3688cffbca0fc",
+      "year": 2025
+    },
+    {
+      "name": "Ishq Don't Fall In Love",
+      "lang": "Hindi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/ishq-don-t-fall-in-love/ULTRA_MOVIE_6b1f96a9ad74c696a9cd679c",
+      "year": 2024,
+      "id": "tt30257212",
+      "poster": "https://images.metahub.space/poster/medium/tt30257212/img",
+      "cast": []
+    },
+    {
+      "name": "The Rajasaab",
+      "lang": "Hindi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/the-raja-saab/HOTSTAR_DTH_MOVIE_1271544166",
+      "year": 2026,
+      "id": "tt23790696",
+      "poster": "https://images.metahub.space/poster/small/tt23790696/img",
+      "cast": [
+        "Prabhas",
+        "Sanjay Dutt",
+        "Nidhhi Agerwal"
+      ],
+      "rating": 3.1,
+      "trailer": "YFZMBqyXkqQ"
+    },
+    {
+      "name": "Hanuman Ansh",
+      "lang": "Hindi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/hanuman-ansh/SONYLIV_VOD_MOVIE_1090553605",
+      "year": 2026,
+      "id": "tt39390582",
+      "poster": "https://images.metahub.space/poster/small/tt39390582/img",
+      "cast": [
+        "Chandan Anand",
+        "Dubey Nikhil",
+        "Rishi Pathak"
+      ],
+      "trailer": "YpGhCA2X3gU"
+    },
+    {
+      "name": "Bhootam Bhayyam",
+      "lang": "Marathi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/bhootam-bhayyam/ZEEFIVE_MOVIE_0-0-1z51028078",
+      "year": 2026,
+      "id": "tt43580411",
+      "poster": "https://images.metahub.space/poster/medium/tt43580411/img",
+      "cast": []
+    },
+    {
+      "name": "Adkitta",
+      "lang": "Marathi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/adkitta/ZEEFIVE_MOVIE_0-0-1z51071489",
+      "year": 2026,
+      "id": "tt45621459",
+      "poster": "https://images.metahub.space/poster/medium/tt45621459/img",
+      "cast": []
+    },
+    {
+      "name": "Tumbadchi Manjula",
+      "lang": "Marathi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/tumbadchi-manjula/ZEEFIVE_MOVIE_0-0-1z5967438",
+      "year": 2026,
+      "id": "tt41534445",
+      "poster": "https://images.metahub.space/poster/medium/tt41534445/img",
+      "cast": []
+    },
+    {
+      "name": "Super Duperr",
+      "lang": "Marathi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/super-duperr/ZEEFIVE_MOVIE_0-0-1z5970204",
+      "year": 2026,
+      "id": "tt39761729",
+      "poster": "https://images.metahub.space/poster/medium/tt39761729/img",
+      "cast": []
+    },
+    {
+      "name": "Hridayam",
+      "lang": "Marathi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/hridayam/HOTSTAR_DTH_MOVIE_984743",
+      "year": 2022,
+      "id": "tt11375428",
+      "poster": "https://images.metahub.space/poster/small/tt11375428/img",
+      "cast": [
+        "Pranav Mohanlal",
+        "Kalyani Priyadarshan",
+        "Darshana Rajendran"
+      ],
+      "rating": 8.0
+    },
+    {
+      "name": "Alappuzha Gymkhana",
+      "lang": "Marathi",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/alappuzha-gymkhana/SONYLIV_VOD_MOVIE_1090483288",
+      "year": 2025,
+      "id": "tt29884526",
+      "poster": "https://images.metahub.space/poster/small/tt29884526/img",
+      "cast": [
+        "Naslen",
+        "Lukman Avaran",
+        "Ganapathi"
+      ],
+      "rating": 6.7
+    },
+    {
+      "name": "Crazy Kalyanam",
+      "lang": "Telugu",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/crazy-kalyanam/AHA_MOVIE_13256",
+      "year": 2026,
+      "id": "tt39309264",
+      "poster": "https://images.metahub.space/poster/medium/tt39309264/img",
+      "cast": []
+    },
+    {
+      "name": "Mana Shankara Vara Prasad Garu",
+      "lang": "Telugu",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/mana-shankara-vara-prasad-garu/ZEEFIVE_MOVIE_0-0-1z5904059",
+      "year": 2026,
+      "id": "tt28629017",
+      "poster": "https://images.metahub.space/poster/small/tt28629017/img",
+      "cast": [
+        "Nayanthara",
+        "Chiranjeevi"
+      ],
+      "trailer": "bEZ-0iP76sA"
+    },
+    {
+      "name": "Chennai Love Story",
+      "lang": "Telugu",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/chennai-love-story/SONYLIV_VOD_MOVIE_1090539851",
+      "year": 2026,
+      "id": "tt37161651",
+      "poster": "https://images.metahub.space/poster/medium/tt37161651/img",
+      "cast": []
+    },
+    {
+      "name": "Razakar",
+      "lang": "Telugu",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/razakar/AHA_MOVIE_8FA391F9-40D2-4325-8E27-F17937E8EDC5",
+      "year": 2024
+    },
+    {
+      "name": "Baahubali The Beginning",
+      "lang": "Telugu",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/baahubali-the-beginning/HOTSTAR_DTH_MOVIE_1368",
+      "year": 2015,
+      "id": "tt2631186",
+      "poster": "https://images.metahub.space/poster/small/tt2631186/img",
+      "cast": [
+        "Prabhas",
+        "Rana Daggubati",
+        "Anushka Shetty"
+      ],
+      "rating": 8.0,
+      "trailer": "3NQRhE772b0"
+    },
+    {
+      "name": "Ala Vaikunthapurramloo",
+      "lang": "Telugu",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/ala-vaikunthapurramloo/SUNNXT_MOVIE_127026",
+      "year": 2020
+    },
+    {
+      "name": "Khalifa",
+      "lang": "Malayalam",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/khalifa/LIONSGATEPLAY_MOVIE_M_KHALIFA_2026ML",
+      "year": 2026,
+      "id": "tt22797990",
+      "poster": "https://images.metahub.space/poster/small/tt22797990/img",
+      "cast": []
+    },
+    {
+      "name": "Patriot",
+      "lang": "Malayalam",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/patriot/ZEEFIVE_MOVIE_0-0-1z5966436",
+      "year": 2026,
+      "id": "tt33412884",
+      "poster": "https://images.metahub.space/poster/small/tt33412884/img",
+      "cast": [
+        "Mammootty",
+        "Mohanlal",
+        "Kunchacko Boban"
+      ],
+      "trailer": "XTc2dLAgABI"
+    },
+    {
+      "name": "It's A Medical Miracle",
+      "lang": "Malayalam",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/it-s-a-medical-miracle/MANORAMAMAX_MOVIE_10000346",
+      "year": 2026,
+      "id": "tt35963439",
+      "poster": "https://images.metahub.space/poster/medium/tt35963439/img",
+      "cast": []
+    },
+    {
+      "name": "The Third Murder",
+      "lang": "Malayalam",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/the-third-murder/MANORAMAMAX_MOVIE_10000351",
+      "year": 2026,
+      "id": "tt27512908",
+      "poster": "https://images.metahub.space/poster/medium/tt27512908/img",
+      "cast": []
+    },
+    {
+      "name": "Kalamkaval",
+      "lang": "Malayalam",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/kalamkaval/SONYLIV_VOD_MOVIE_1090499630",
+      "year": 2026
+    },
+    {
+      "name": "12th Fail",
+      "lang": "Malayalam",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/12th-fail/HOTSTAR_DTH_MOVIE_1115762",
+      "year": 2023,
+      "id": "tt23849204",
+      "poster": "https://images.metahub.space/poster/small/tt23849204/img",
+      "cast": [
+        "Vikrant Massey",
+        "Harish Khanna",
+        "Geeta Agrawal Sharma"
+      ],
+      "rating": 8.7,
+      "trailer": "KjbtuqENvVE"
+    },
+    {
+      "name": "Su From So",
+      "lang": "Kannada",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/su-from-so/HOTSTAR_DTH_MOVIE_1271446449",
+      "year": 2025,
+      "id": "tt37629310",
+      "poster": "https://images.metahub.space/poster/small/tt37629310/img",
+      "cast": [
+        "Raj B. Shetty",
+        "Shanil Guru",
+        "Prakash Thuminad"
+      ],
+      "rating": 7.6,
+      "trailer": "Fe11GLdTL5k"
+    },
+    {
+      "name": "Second Case of Seetharam",
+      "lang": "Kannada",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/second-case-of-seetharam/LIONSGATEPLAY_MOVIE_SECONDCASEOFSEETHARAMY2026MKN",
+      "year": 2026,
+      "id": "tt39444607",
+      "poster": "https://images.metahub.space/poster/medium/tt39444607/img",
+      "cast": []
+    },
+    {
+      "name": "KD - The Devil",
+      "lang": "Kannada",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/kd-the-devil/ZEEFIVE_MOVIE_0-0-1z5971721",
+      "year": 2026,
+      "id": "tt15295368",
+      "poster": "https://images.metahub.space/poster/medium/tt15295368/img",
+      "cast": []
+    },
+    {
+      "name": "The Devil",
+      "lang": "Kannada",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/the-devil/ZEEFIVE_MOVIE_0-0-1z5990427",
+      "year": 2025,
+      "id": "tt32135732",
+      "poster": "https://images.metahub.space/poster/medium/tt32135732/img",
+      "cast": []
+    },
+    {
+      "name": "Hareesha Vayassu 36",
+      "lang": "Kannada",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/hareesha-vayassu-36/NAMMAFLIX_MOVIE_6279170866a8354fa64aa2d4",
+      "year": 2022,
+      "id": "tt18344754",
+      "poster": "https://images.metahub.space/poster/medium/tt18344754/img",
+      "cast": []
+    },
+    {
+      "name": "Love 360",
+      "lang": "Kannada",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/love-360/SUNNXT_MOVIE_148039",
+      "year": 2022,
+      "id": "tt15295240",
+      "poster": "https://images.metahub.space/poster/medium/tt15295240/img",
+      "cast": []
+    },
+    {
+      "name": "Killbill Society",
+      "lang": "Bengali",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/killbill-society/SONYLIV_VOD_MOVIE_1090558846",
+      "year": 2026
+    },
+    {
+      "name": "Mrigaya 1.5",
+      "lang": "Bengali",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/mrigaya-1-5/ZEEFIVE_MOVIE_0-0-1z51102314",
+      "year": 2026
+    },
+    {
+      "name": "Aajo Ardhangini",
+      "lang": "Bengali",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/aajo-ardhangini/ADDATIMES_MOVIE_1259",
+      "year": 2026,
+      "id": "tt43629877",
+      "poster": "https://images.metahub.space/poster/medium/tt43629877/img",
+      "cast": []
+    },
+    {
+      "name": "Tarpan",
+      "lang": "Bengali",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/tarpan/FRIDAAY_MOVIE_6ac6423f2aae21849d73248d",
+      "year": 2026,
+      "id": "tt48883524",
+      "poster": "https://images.metahub.space/poster/medium/tt48883524/img",
+      "cast": []
+    },
+    {
+      "name": "Keu Bole Biplobi Keu Bole Dakat",
+      "lang": "Bengali",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/keu-bole-biplobi-keu-bole-dakat/ZEEFIVE_MOVIE_0-0-1z51089175",
+      "year": 2026,
+      "id": "tt37707854",
+      "poster": "https://images.metahub.space/poster/medium/tt37707854/img",
+      "cast": []
+    },
+    {
+      "name": "Eleven Tamil",
+      "lang": "Bengali",
+      "provider": "Airtel Xstream Play",
+      "type": "Movie",
+      "url": "https://www.airtelxstream.in/movies/eleven-tamil/LIONSGATEPLAY_MOVIE_ELEVENY2025MTA",
+      "year": 2025
+    }
+  ]
 }
