@@ -74,6 +74,8 @@ async function atvUtkn(uid, token, method, path, query, body) {
   return (uid || ATV_FUID) + ":" + await hmacSha1B64(uid ? token : ATV_FTOKEN, msg);
 }
 function atvDid(udid) { return (udid || "openstream") + ":Phone:Android:34:13164:1.124.6:openstream:Airtel Xstream"; }
+// Airtel stores the number as +91XXXXXXXXXX; accept any form and normalize.
+function atvMsisdn(raw) { let d = String(raw || "").replace(/\D/g, ""); if (d.length > 10) d = d.slice(-10); return d.length === 10 ? "+91" + d : ""; }
 function atvHeaders(utkn, did, extra) {
   return Object.assign({
     "Content-Type": "application/json", "x-atv-utkn": utkn, "x-atv-did": did,
@@ -351,7 +353,7 @@ export default {
     // Send a one-time passcode to the viewer's Airtel number.
     if (here.pathname === "/airtel/otp" && request.method === "POST") {
       let b = {}; try { b = await request.json(); } catch {}
-      const msisdn = String(b.number || "").trim();
+      const msisdn = atvMsisdn(b.number);
       if (!msisdn) return jjson({ ok: false, error: "bad number" }, 400);
       try {
         const path = "/v2/user/profile/generateOtp";
@@ -366,7 +368,7 @@ export default {
     // Verify the passcode → returns the Airtel sign-in tokens.
     if (here.pathname === "/airtel/verify" && request.method === "POST") {
       let b = {}; try { b = await request.json(); } catch {}
-      const msisdn = String(b.number || "").trim();
+      const msisdn = atvMsisdn(b.number);
       const otp = String(b.otp || "").trim();
       try {
         const query = atvQuery([]);
