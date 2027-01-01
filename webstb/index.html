@@ -951,11 +951,16 @@ function jioMap(list){ return (list||[]).map(function(c){ return {
     lang: JIO_LANG[c.channelLanguageId]||'Other',
     hd: c.isHD?1:0, jio:1, jioId:String(c.channel_id),
   }; }); }
-function jioLoadChannels(){ return fetch(PROXY+'/jio/channels').then(function(r){return r.json()}).then(function(d){
-  var list=(d&&(d.result||d.channels))||[]; JIO_CH=jioMap(list);
-  // merge into the main list (replace any prior Jio entries)
-  CH=CH.filter(function(c){return !c.jio}).concat(JIO_CH); DATA.channels=CH;
-  return JIO_CH; }); }
+var JIO_CHANNELS_URL='https://jiotvapi.cdn.jio.com/apis/v3.1/getMobileChannelList/get/?langId=6&os=android&devicetype=phone&usertype=JIO&version=315';
+function jioLoadChannels(){
+  // The catalogue host sends CORS and allows Indian IPs, so fetch it directly
+  // (the Worker's edge may sit outside India and get geo-blocked); fall back to
+  // the Worker proxy if the direct fetch is blocked.
+  function use(d){ var list=(d&&(d.result||d.channels))||[]; JIO_CH=jioMap(list);
+    CH=CH.filter(function(c){return !c.jio}).concat(JIO_CH); DATA.channels=CH; return JIO_CH; }
+  return fetch(JIO_CHANNELS_URL).then(function(r){return r.json()}).then(use)
+    .catch(function(){ return fetch(PROXY+'/jio/channels').then(function(r){return r.json()}).then(use); });
+}
 // Resolve + play a Jio channel (called from playChannel when c.jio).
 function jioResolve(c){ return jioPost('/jio/play',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}); }
 /* ---- Jio sign-in UI ---- */
