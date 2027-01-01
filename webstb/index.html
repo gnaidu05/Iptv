@@ -627,7 +627,7 @@
     #hubNav{max-width:560px;left:50%;transform:translateX(-50%);border-radius:18px 18px 0 0;border:1px solid var(--line);border-bottom:0}
   }
   /* Keep the title readable even on small phones and with six-digit channel IDs. */
-  #player{overflow:hidden}
+  #player{overflow:hidden;overflow:clip}
   #pbar.hide{pointer-events:none}
   #player.failed #pbar .pbtn{pointer-events:auto}
   .pb-info{flex:1;min-width:0}
@@ -1847,6 +1847,15 @@ function updatePbarProg(n){
     if(prog)prog.style.display='none';
   }
 }
+// Scroll the guide list alone. scrollIntoView during the slide-in can pan the whole player.
+function revealGuideSelection(center){
+  var list=document.getElementById('pgList'), row=list.children[pgSel];
+  if(!row)return;
+  var box=list.getBoundingClientRect(), item=row.getBoundingClientRect();
+  if(center)list.scrollTop+=item.top-box.top-(box.height-item.height)/2;
+  else if(item.top<box.top)list.scrollTop+=item.top-box.top;
+  else if(item.bottom>box.bottom)list.scrollTop+=item.bottom-box.bottom;
+}
 function openPGuide(){
   if(!inPlayer)return;
   pgOpen=true;
@@ -1854,9 +1863,9 @@ function openPGuide(){
   pgList=(active&&active.jio&&JIO_CH.length?JIO_CH:(visible&&visible.length?visible:CH)).slice();
   var pos=pgList.findIndex(function(c){return c.num===currentNum}); pgSel=pos>=0?pos:0;
   document.getElementById('pguide').classList.add('show'); showPbar(); renderPGuide();
-  var rows=document.querySelectorAll('#pgList .pg-row'); if(rows[pgSel])rows[pgSel].scrollIntoView({block:'center'});
+  revealGuideSelection(true);
 }
-function closePGuide(){pgOpen=false;document.getElementById('pguide').classList.remove('show')}
+function closePGuide(){pgOpen=false;document.getElementById('player').scrollTop=0;document.getElementById('pguide').classList.remove('show')}
 function togglePGuide(){pgOpen?closePGuide():openPGuide()}
 function renderPGuide(){
   var c=byNum(currentNum);
@@ -1882,10 +1891,10 @@ function renderPGuide(){
 }
 function pgHighlight(){var rows=document.querySelectorAll('#pgList .pg-row');
   rows.forEach(function(el,i){el.classList.toggle('sel',i===pgSel)});
-  if(rows[pgSel])rows[pgSel].scrollIntoView({block:'nearest'})}
+  revealGuideSelection(false)}
 function pgMove(d){pgSel=Math.max(0,Math.min(pgList.length-1,pgSel+d));pgHighlight()}
 function pgSwitch(){var ch=pgList[pgSel]; if(ch){playChannel(ch.num);renderPGuide();
-  var rows=document.querySelectorAll('#pgList .pg-row'); if(rows[pgSel])rows[pgSel].scrollIntoView({block:'nearest'})}}
+  revealGuideSelection(false)}}
 document.getElementById('pGuideBtn').onclick=function(e){e.stopPropagation();togglePGuide()};
 document.getElementById('pgClose').onclick=function(e){e.stopPropagation();closePGuide()};
 
