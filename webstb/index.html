@@ -1308,7 +1308,18 @@ function playJioDrm(c,d){
     jioShaka=new shaka.Player(v);
     var q=encodeURIComponent;
     var lic=PROXY+'/jio/license?key='+q(d.key)+'&at='+q(JIO.accessToken||'')+'&sso='+q(JIO.ssoToken||'')+'&crm='+q(JIO.crm||'')+'&uid='+q(JIO.uniqueId||'')+'&did='+q(JIO.deviceId||'')+'&cid='+q(c.jioId);
-    jioShaka.configure({ drm:{ servers:{ 'com.widevine.alpha': lic } }, streaming:{ bufferingGoal:20, rebufferingGoal:4 } });
+    jioShaka.configure({
+      drm:{
+        servers:{ 'com.widevine.alpha': lic },
+        // Android WebViews (incl. ColorOS) provision Widevine L3 — request
+        // software robustness explicitly, or the CDM negotiation fails with 6001.
+        advanced:{ 'com.widevine.alpha':{
+          videoRobustness:'SW_SECURE_CRYPTO', audioRobustness:'SW_SECURE_CRYPTO',
+          persistentStateRequired:false, distinctiveIdentifierRequired:false
+        }}
+      },
+      streaming:{ bufferingGoal:20, rebufferingGoal:4 }
+    });
     jioShaka.getNetworkingEngine().registerRequestFilter(function(type,req){
       var RT=shaka.net.NetworkingEngine.RequestType;
       if(type===RT.LICENSE) return;            // licence goes via /jio/license (Worker)
