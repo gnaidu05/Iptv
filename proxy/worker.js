@@ -14,10 +14,42 @@
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,HEAD,OPTIONS",
+  "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
   "Access-Control-Allow-Headers": "*",
   "Access-Control-Expose-Headers": "*",
 };
+
+// ---- Jio TV (viewer signs in with their OWN Jio number; we never store it) ----
+const JIO_API = "https://jiotvapi.media.jio.com";
+const JIO_UA = "plaYtv/7.1.8 (Linux;Android 8.1.0) ExoPlayerLib/2.11.7";
+const JIO_APPKEY = "NzNiMDhlYzQyNjJm";
+function jjson(o, status) {
+  return new Response(JSON.stringify(o), {
+    status: status || 200,
+    headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+// Headers for an authenticated Jio playback/catalog request, from the creds the
+// app holds after sign-in (it sends them per request; the Worker keeps nothing).
+function jioAuthHeaders(c) {
+  return {
+    "Content-type": "application/x-www-form-urlencoded",
+    appkey: JIO_APPKEY,
+    os: "android",
+    osVersion: "13",
+    devicetype: "phone",
+    deviceId: c.deviceId || "",
+    crmid: c.crm || "",
+    userId: c.crm || "",
+    uniqueId: c.uniqueId || "",
+    usergroup: "tvYR7NSNn7rymo3F",
+    versionCode: "422",
+    lbcookie: "1",
+    accessToken: c.accessToken || "",
+    ssotoken: c.ssoToken || "",
+    "User-Agent": JIO_UA,
+  };
+}
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -99,6 +131,117 @@ export default {
       } catch (e) {
         return new Response("sai fetch failed", { status: 502, headers: CORS });
       }
+    }
+
+    // ---- Jio TV sign-in + playback (the viewer's own Jio subscription) ----
+    // Send a one-time passcode to the viewer's Jio mobile number.
+    if (here.pathname === "/jio/otp" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      const number = String(b.number || "").trim();
+      if (!/^\+91\d{10}$/.test(number)) return jjson({ ok: false, error: "bad number" }, 400);
+      try {
+        const r = await fetch(JIO_API + "/userservice/apis/v1/loginotp/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", appname: "RJIL_JioTV", os: "android", devicetype: "phone", "User-Agent": JIO_UA },
+          body: JSON.stringify({ number: btoa(number) }),
+        });
+        return jjson({ ok: r.status === 204 || r.ok, status: r.status });
+      } catch (e) { return jjson({ ok: false, error: "send failed" }, 502); }
+    }
+    // Verify the passcode → returns the sign-in tokens the app then holds.
+    if (here.pathname === "/jio/verify" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      const number = String(b.number || "").trim();
+      const otp = String(b.otp || "").trim();
+      const deviceId = String(b.deviceId || "").trim();
+      try {
+        const payload = {
+          number: btoa(number), otp,
+          deviceInfo: { consumptionDeviceName: "SM-G930F", info: { type: "android", platform: { name: "SM-G930F" }, androidId: deviceId } },
+        };
+        const r = await fetch(JIO_API + "/userservice/apis/v1/loginotp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", appname: "RJIL_JioTV", os: "android", devicetype: "phone", "User-Agent": JIO_UA },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json().catch(() => ({}));
+        const accessToken = d.authToken || "";
+        if (!accessToken) return jjson({ ok: false, error: d.message || "Invalid code" }, 401);
+        const u = (d.sessionAttributes && d.sessionAttributes.user) || {};
+        return jjson({
+          ok: true, accessToken, refreshToken: d.refreshToken || "",
+          ssoToken: d.ssoToken || "", crm: u.subscriberId || "", uniqueId: u.unique || "",
+        });
+      } catch (e) { return jjson({ ok: false, error: "verify failed" }, 502); }
+    }
+    // The viewer's channel list (public catalog; CORS-wrapped for the browser).
+    if (here.pathname === "/jio/channels") {
+      try {
+        const r = await fetch(
+          "https://jiotvapi.cdn.jio.com/apis/v3.1/getMobileChannelList/get/?langId=6&os=android&devicetype=phone&usertype=JIO&version=315",
+          { headers: { "User-Agent": JIO_UA }, cf: { cacheTtl: 300 } });
+        const body = await r.text();
+        return new Response(body, { status: r.status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=300" } });
+      } catch (e) { return jjson({ ok: false, error: "channels failed" }, 502); }
+    }
+    // Resolve a channel to a playable URL using the viewer's sign-in tokens.
+    // Returns { type:"hls", url } for a normal channel, or { type:"drm", ... }
+    // for a DRM (Widevine) channel (played by the app's DASH path).
+    if (here.pathname === "/jio/play" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      const channelId = String(b.channelId || "").trim();
+      if (!channelId || !b.accessToken) return jjson({ ok: false, error: "not signed in" }, 401);
+      try {
+        const form = "channel_id=" + encodeURIComponent(channelId) + "&stream_type=Seek";
+        const h = jioAuthHeaders(b);
+        h["channel_id"] = channelId;
+        const r = await fetch(JIO_API + "/playback/apis/v1.1/geturl?langId=6", { method: "POST", headers: h, body: form });
+        const d = await r.json().catch(() => ({}));
+        const hls = (d.bitrates && d.bitrates.auto) || d.result || "";
+        const mpd = d.mpd && d.mpd.result;
+        if (mpd) {
+          return jjson({ ok: true, type: "drm", mpd, key: (d.mpd && d.mpd.key) || "", hdnea: d.hdnea || "" });
+        }
+        if (hls) return jjson({ ok: true, type: "hls", url: hls, hdnea: d.hdnea || "" });
+        return jjson({ ok: false, error: d.message || "no stream (channel not in your plan?)", code: d.code || r.status }, 403);
+      } catch (e) { return jjson({ ok: false, error: "play failed" }, 502); }
+    }
+    // HLS proxy for Jio streams: rewrites the manifest's child URLs back through
+    // here and sends the Jio player User-Agent, so the browser can play them.
+    if (here.pathname === "/jio/m") {
+      const ju = here.searchParams.get("u");
+      if (!ju) return new Response("need u", { status: 400, headers: CORS });
+      let uu;
+      try { uu = new URL(ju); if (!/^https?:$/.test(uu.protocol)) throw 0; }
+      catch { return new Response("bad u", { status: 400, headers: CORS }); }
+      const fwd = { "User-Agent": JIO_UA, Accept: "*/*" };
+      const range = request.headers.get("Range"); if (range) fwd["Range"] = range;
+      let resp;
+      try { resp = await fetch(uu.toString(), { headers: fwd, redirect: "follow", cf: { cacheTtl: 0 } }); }
+      catch (e) { return new Response("jio upstream failed", { status: 502, headers: CORS }); }
+      const ct = resp.headers.get("Content-Type") || "";
+      const isM = M3U8_RE.test(uu.pathname) || /mpegurl/i.test(ct);
+      if (isM) {
+        const text = await resp.text();
+        const self = here.origin + "/jio/m?u=";
+        const out = text.split(/\r?\n/).map((line) => {
+          const t = line.trim();
+          if (t === "") return line;
+          if (t.startsWith("#")) {
+            return line.replace(/URI="([^"]+)"/g, (m, uri) => {
+              try { return 'URI="' + self + encodeURIComponent(new URL(uri, uu).toString()) + '"'; } catch { return m; }
+            });
+          }
+          try { return self + encodeURIComponent(new URL(t, uu).toString()); } catch { return line; }
+        }).join("\n");
+        return new Response(out, { status: 200, headers: { ...CORS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-store" } });
+      }
+      const headers = new Headers(CORS);
+      for (const k of ["Content-Type", "Content-Length", "Accept-Ranges", "Content-Range"]) {
+        const v = resp.headers.get(k); if (v) headers.set(k, v);
+      }
+      headers.set("Cache-Control", "no-store");
+      return new Response(resp.body, { status: resp.status, headers });
     }
 
     const target = here.searchParams.get("url");

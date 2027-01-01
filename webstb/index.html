@@ -292,6 +292,25 @@
   .ep-row .ep-pl{color:var(--p3);font-size:15px}
   .ep-hint{width:min(760px,92%);margin:10px auto 16px;color:var(--muted);font-size:13px;text-align:center}
   html.tv .ep-show{font-size:30px} html.tv .ep-row{padding:16px 20px} html.tv .ep-row .ep-ti{font-size:19px}
+  /* Jio sign-in overlay (Vistaar-style) */
+  #jio{position:fixed;inset:0;z-index:48;display:none;background:rgba(3,5,12,.94);backdrop-filter:blur(10px);place-items:center}
+  #jio.show{display:grid}
+  .jio-card{position:relative;width:min(440px,92vw);background:linear-gradient(180deg,rgba(24,30,48,.96),rgba(12,16,28,.96));border:1px solid var(--line2);border-radius:22px;padding:30px 26px 26px}
+  .jio-x{position:absolute;right:14px;top:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:#fff;font-size:15px;cursor:pointer}
+  .jio-logo{display:flex;align-items:center;gap:9px;font-size:15px;color:var(--muted);margin-bottom:18px}
+  .jio-h{font-size:27px;font-weight:800;color:#fff;line-height:1.1}
+  .jio-sub{color:var(--muted);font-size:13.5px;line-height:1.5;margin:10px 0 20px}
+  .jio-field{display:flex;align-items:center;gap:10px;background:var(--card2);border:1.5px solid var(--line2);border-radius:13px;padding:4px 6px 4px 4px;margin-bottom:14px}
+  .jio-field:focus-within{border-color:var(--p2)}
+  .jio-cc{background:rgba(255,255,255,.07);border-radius:9px;padding:11px 13px;font-weight:800;color:#fff;font-size:17px;flex:0 0 auto}
+  .jio-field input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:22px;font-weight:700;letter-spacing:2px;padding:10px 8px}
+  #jioOtp{text-align:center;letter-spacing:8px;font-size:26px}
+  .jio-btn{width:100%;border:0;border-radius:13px;padding:14px;font-size:15.5px;font-weight:800;cursor:pointer;margin-top:6px}
+  .jio-primary{color:#fff;background:var(--grad)}
+  .jio-primary:disabled{opacity:.5}
+  .jio-ghost{background:rgba(255,255,255,.05);color:var(--txt);border:1px solid var(--line2)}
+  .jio-msg{min-height:18px;margin-top:12px;font-size:13px;color:var(--warn);text-align:center}
+  .jio-msg.ok{color:var(--live)}
   #search{position:fixed;inset:0;z-index:45;display:none;background:rgba(5,7,14,.9);backdrop-filter:blur(6px);padding:80px 40px}
   #search.show{display:block}
   .s-in{width:min(720px,90%);margin:0 auto;display:flex;align-items:center;gap:14px;border-bottom:2px solid var(--line2);padding:12px 4px}
@@ -498,6 +517,7 @@
     display:grid;place-items:center;color:var(--txt);cursor:pointer}
   .hub-ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
   .hub-ic.on{color:var(--p3);border-color:rgba(255,92,168,.5)}
+  .hub-jio.on{color:#4d7cff;border-color:rgba(77,124,255,.55);background:rgba(77,124,255,.12)}
 
   /* filter chips (language + category) */
   .hub-filters{position:sticky;top:62px;z-index:25;background:linear-gradient(180deg,var(--bg) 78%,transparent);padding:2px 0 6px}
@@ -843,6 +863,30 @@
   <div id="sResults"></div>
 </div>
 
+<!-- JIO SIGN-IN -->
+<div id="jio">
+  <div class="jio-card">
+    <button class="jio-x" id="jioClose">✕</button>
+    <div class="jio-logo"><svg class="bloom" style="width:30px;height:30px"><use href="#bloom"/></svg><b>Sign in with Jio</b></div>
+    <div class="jio-step" id="jioStep1">
+      <div class="jio-h">Sign in with your mobile</div>
+      <div class="jio-sub">Use the Jio number on your subscription — we’ll text you a one-time code. Your number and sign-in stay on this device.</div>
+      <div class="jio-field"><span class="jio-cc">+91</span><input id="jioNum" type="tel" inputmode="numeric" maxlength="10" placeholder="98765 43210" autocomplete="tel"></div>
+      <button class="jio-btn jio-primary" id="jioSend">Send OTP</button>
+      <button class="jio-btn jio-ghost" id="jioSkip">Continue with free channels</button>
+      <div class="jio-msg" id="jioMsg1"></div>
+    </div>
+    <div class="jio-step" id="jioStep2" style="display:none">
+      <div class="jio-h">Enter the code</div>
+      <div class="jio-sub">We sent a code to <b id="jioNumEcho"></b>.</div>
+      <div class="jio-field"><input id="jioOtp" type="tel" inputmode="numeric" maxlength="6" placeholder="• • • • • •" autocomplete="one-time-code"></div>
+      <button class="jio-btn jio-primary" id="jioVerifyBtn">Verify &amp; sign in</button>
+      <button class="jio-btn jio-ghost" id="jioBack">Change number</button>
+      <div class="jio-msg" id="jioMsg2"></div>
+    </div>
+  </div>
+</div>
+
 <!-- BOOT -->
 <div id="boot">
   <svg class="bloom bloom-lg"><use href="#bloom"/></svg>
@@ -881,6 +925,76 @@ var VOD=window.STB_VOD||[];
 // Public-domain on-demand TV series: each show has a list of episodes.
 var SERIES=window.STB_SERIES||[];
 var AURA_T0=(window.performance&&performance.now)?performance.now():Date.now();
+
+/* ---------- Jio TV: the viewer signs in with their OWN Jio number ----------
+   Sign-in + playback go through the Worker; the tokens live only in this
+   browser (localStorage) and are sent per request. Only channels the viewer's
+   own Jio plan includes will play. */
+var JIO=(function(){ var s={}; try{s=JSON.parse(localStorage.getItem('jio_auth')||'{}')}catch(e){}
+  if(!s.deviceId){ try{ s.deviceId=[].map.call(crypto.getRandomValues(new Uint8Array(8)),function(b){return('0'+b.toString(16)).slice(-2)}).join(''); }catch(e){ s.deviceId=String(Date.now()); } }
+  return s; })();
+var JIO_CH=[];
+function jioSignedIn(){ return !!(JIO&&JIO.accessToken); }
+function jioSave(){ try{localStorage.setItem('jio_auth',JSON.stringify(JIO))}catch(e){} }
+function jioPost(path,body){ return fetch(PROXY+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.json()}); }
+function jioSendOtp(num){ return jioPost('/jio/otp',{number:num}); }
+function jioVerify(num,otp){ return jioPost('/jio/verify',{number:num,otp:otp,deviceId:JIO.deviceId}).then(function(d){
+  if(d&&d.ok){ JIO.accessToken=d.accessToken;JIO.ssoToken=d.ssoToken;JIO.crm=d.crm;JIO.uniqueId=d.uniqueId;JIO.refreshToken=d.refreshToken||''; jioSave(); } return d; }); }
+function jioLogout(){ var dev=JIO.deviceId; JIO={deviceId:dev}; jioSave(); JIO_CH=[]; }
+var JIO_LANG={1:'Hindi',2:'Marathi',3:'Punjabi',4:'Urdu',5:'Bengali',6:'English',7:'Malayalam',8:'Tamil',9:'Gujarati',10:'Odia',11:'Telugu',12:'Bhojpuri',13:'Kannada',14:'Assamese',15:'Nepali',18:'Other'};
+var JIO_CAT={5:'Entertainment',6:'Movies',7:'Kids',8:'Sports',9:'Lifestyle',10:'Documentary',11:'Devotional',12:'News',13:'Music',15:'Knowledge & Docs',16:'Business'};
+function jioMap(list){ return (list||[]).map(function(c){ return {
+    num: 900000+(c.channel_id||0),
+    name: c.channel_name||'Channel',
+    logo: c.logoUrl?('https://jiotv.catchup.cdn.jio.com/dare_images/images/'+c.logoUrl):'',
+    group: JIO_CAT[c.channelCategoryId]||'Entertainment',
+    lang: JIO_LANG[c.channelLanguageId]||'Other',
+    hd: c.isHD?1:0, jio:1, jioId:String(c.channel_id),
+  }; }); }
+function jioLoadChannels(){ return fetch(PROXY+'/jio/channels').then(function(r){return r.json()}).then(function(d){
+  var list=(d&&(d.result||d.channels))||[]; JIO_CH=jioMap(list);
+  // merge into the main list (replace any prior Jio entries)
+  CH=CH.filter(function(c){return !c.jio}).concat(JIO_CH); DATA.channels=CH;
+  return JIO_CH; }); }
+// Resolve + play a Jio channel (called from playChannel when c.jio).
+function jioResolve(c){ return jioPost('/jio/play',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}); }
+/* ---- Jio sign-in UI ---- */
+var jioNum='';
+function openJio(){ var e=document.getElementById('jio'); if(!e)return; jioShowStep(1); e.classList.add('show'); setTimeout(function(){var i=document.getElementById('jioNum');if(i)i.focus()},100); }
+function closeJio(){ var e=document.getElementById('jio'); if(e)e.classList.remove('show'); }
+function jioShowStep(n){ var s1=document.getElementById('jioStep1'),s2=document.getElementById('jioStep2');
+  if(s1)s1.style.display=n===1?'':'none'; if(s2)s2.style.display=n===2?'':'none';
+  var m1=document.getElementById('jioMsg1'),m2=document.getElementById('jioMsg2'); if(m1)m1.textContent=''; if(m2)m2.textContent=''; }
+function jioMsg(id,txt,ok){ var m=document.getElementById(id); if(m){m.textContent=txt;m.classList.toggle('ok',!!ok);} }
+(function(){
+  function on(id,fn){ var e=document.getElementById(id); if(e)e.onclick=fn; }
+  on('jioClose',closeJio); on('jioSkip',closeJio);
+  on('jioBack',function(){jioShowStep(1)});
+  on('jioSend',function(){
+    var v=(document.getElementById('jioNum').value||'').replace(/\D/g,'');
+    if(v.length!==10){ jioMsg('jioMsg1','Enter a 10-digit mobile number.'); return; }
+    jioNum='+91'+v; var b=document.getElementById('jioSend'); b.disabled=true; b.textContent='Sending…';
+    jioSendOtp(jioNum).then(function(d){ b.disabled=false; b.textContent='Send OTP';
+      if(d&&d.ok){ var e=document.getElementById('jioNumEcho'); if(e)e.textContent=jioNum; jioShowStep(2); setTimeout(function(){var i=document.getElementById('jioOtp');if(i)i.focus()},100); }
+      else jioMsg('jioMsg1','Couldn’t send the code. Check the number and try again.'); })
+    .catch(function(){ b.disabled=false; b.textContent='Send OTP'; jioMsg('jioMsg1','Network error — the proxy may not be deployed yet.'); });
+  });
+  on('jioVerifyBtn',function(){
+    var otp=(document.getElementById('jioOtp').value||'').replace(/\D/g,'');
+    if(otp.length<4){ jioMsg('jioMsg2','Enter the code from the SMS.'); return; }
+    var b=document.getElementById('jioVerifyBtn'); b.disabled=true; b.textContent='Signing in…';
+    jioVerify(jioNum,otp).then(function(d){ b.disabled=false; b.textContent='Verify & sign in';
+      if(d&&d.ok){ jioMsg('jioMsg2','Signed in — loading your channels…',true);
+        jioLoadChannels().then(function(list){ try{refreshHome()}catch(e){} closeJio(); toast('Jio: '+list.length+' channels added'); })
+          .catch(function(){ closeJio(); toast('Signed in, but channel list failed — try again'); }); }
+      else jioMsg('jioMsg2',(d&&d.error)||'Invalid code. Try again.'); })
+    .catch(function(){ b.disabled=false; b.textContent='Verify & sign in'; jioMsg('jioMsg2','Network error — try again.'); });
+  });
+})();
+// Jio TV entry: sign in if needed, else jump to the Jio rail.
+function openJioTV(){ if(jioSignedIn()){ if(!JIO_CH.length){ jioLoadChannels().then(function(){try{refreshHome()}catch(e){} hubScrollTo('Jio TV · your plan 📶')}); } else { hubScrollTo('Jio TV · your plan 📶'); } } else openJio(); }
+// On boot, if already signed in, pull the viewer's Jio channels in.
+function jioBootLoad(){ if(jioSignedIn()){ jioLoadChannels().then(function(){try{refreshHome()}catch(e){}}).catch(function(){}); } }
 
 /* ---------- non-CORS playback (proxy / native shell) ----------
    Channels flagged px:1 have no CORS headers, so a plain browser can't play
@@ -1255,6 +1369,24 @@ function playChannel(n){
   if(c.yt){ playYouTube(c); showPbar(true); return; }
   clearYt();
 
+  // Jio channels: resolve a playable URL with the viewer's own sign-in, then
+  // play. Non-DRM channels play here; DRM (Widevine) ones aren't supported yet.
+  if(c.jio){
+    if(!jioSignedIn()){ pStatus('nosignal'); var nm0=document.getElementById('pnosigmsg'); if(nm0)nm0.innerHTML='<b>Sign in to Jio</b> — this channel needs your Jio account.'; showPbar(true); return; }
+    pStatus('tuning','Tuning <b>'+esc(c.name)+'</b>…'); showPbar(true);
+    var jv=document.getElementById('video'); destroyHls(jv);
+    var jt=setTimeout(function(){pStatus('nosignal')},20000);
+    jioResolve(c).then(function(d){
+      clearTimeout(jt);
+      var nm=document.getElementById('pnosigmsg');
+      if(!d||!d.ok){ if(nm)nm.innerHTML='<b>'+esc((d&&d.error)||'Not available')+'</b> — this channel may not be in your Jio plan.'; pStatus('nosignal'); return; }
+      if(d.type==='drm'){ if(nm)nm.innerHTML='<b>DRM channel</b> — this one is encrypted (Widevine); DRM playback is coming in the next update.'; pStatus('nosignal'); return; }
+      var hurl=PROXY+'/jio/m?u='+encodeURIComponent(d.url);
+      tune(jv,hurl,null,function(){pStatus('off');jv.play().catch(function(){})},function(){ if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Jio channel.'; pStatus('nosignal'); });
+    }).catch(function(){ clearTimeout(jt); pStatus('nosignal'); });
+    return;
+  }
+
   // If a channel fails to tune directly, retry once through the proxy (it adds
   // CORS and a neutral Referer, which fixes many CDN blocks). px channels whose
   // first attempt is already proxied skip straight to NO SIGNAL.
@@ -1628,6 +1760,9 @@ function toast(t){ if(!toastEl){toastEl=document.createElement('div');toastEl.st
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown',function(e){
   if(!poweredOn){bootStart();return}
+  // Jio sign-in overlay: let the native inputs handle typing; Esc/Back closes.
+  var je=document.getElementById('jio');
+  if(je&&je.classList.contains('show')){ if(e.key==='Escape'||e.key==='Backspace'){closeJio();e.preventDefault();} return; }
   if(epgOpen){ if(e.key==='Escape'||e.key==='Backspace'){closeEPG();e.preventDefault()} return; }
   if(document.getElementById('search').classList.contains('show')){
     if(e.key==='Escape')closeSearch();
@@ -1974,6 +2109,8 @@ window.auraBack=function(){
   try{
     var lm=document.getElementById('langMenu');
     if(lm&&lm.classList.contains('open')){closeLangMenu();return true}
+    var je=document.getElementById('jio');
+    if(je&&je.classList.contains('show')){closeJio();return true}
     var hp=document.getElementById('help');
     if(hp&&hp.classList.contains('show')){closeHelp();return true}
     var se=document.getElementById('search');
@@ -2138,7 +2275,7 @@ var hubRows=[], hubHeroT=null, hubHeroI=0, hubHeroList=[];
 // Shared row definitions used by both the hub (web/phone) and the TV rails, so
 // both surfaces show the same categories/language groupings. cap = max per row.
 function homeRowDefs(cap){
-  var normal=CH.filter(function(c){return !c.geo&&hubPlayable(c)});
+  var normal=CH.filter(function(c){return !c.geo&&!c.jio&&hubPlayable(c)});
   function byCat(cat){return normal.filter(function(c){return catOf(c)===cat}).sort(function(a,b){return a.num-b.num})}
   function byLang(l){return normal.filter(function(c){return (c.lang||'')===l}).sort(function(a,b){return a.num-b.num})}
   var rows=[];
@@ -2148,6 +2285,7 @@ function homeRowDefs(cap){
   add('Continue Watching', watchHist.map(byNum).filter(function(c){return c&&hubPlayable(c)}));
   // DD Free Dish (free-to-air) up top: these are reliably free, H.264 and not
   // geo/pay-locked, so they play on every device — the dependable default.
+  if(CH.some(function(c){return c.jio})) add('Jio TV · your plan 📶', CH.filter(function(c){return c.jio}).sort(function(a,b){return a.num-b.num}));
   if(CH.some(function(c){return c.fd})) add('DD Free Dish · Free-to-Air 📡', CH.filter(function(c){return c.fd&&hubPlayable(c)}));
   add('Trending Movies', byCat('Movies'));
   if(typeof VOD!=='undefined'&&VOD.length)rows.push({title:'Free Movies · On Demand 🎬',items:VOD.slice(0,cap),vod:true});
@@ -2168,17 +2306,18 @@ function homeRowDefs(cap){
 
 var hubLang='ALL', hubCat='ALL', hubFavView=false;
 function hubLangsPresent(){
-  var set={}; CH.forEach(function(c){ if(!c.geo&&hubPlayable(c)){var l=c.lang||'Other'; set[l]=(set[l]||0)+1;} });
+  var set={}; CH.forEach(function(c){ if(!c.geo&&!c.jio&&hubPlayable(c)){var l=c.lang||'Other'; set[l]=(set[l]||0)+1;} });
   return LANG_ORDER.filter(function(l){return set[l]}).concat(Object.keys(set).filter(function(l){return LANG_ORDER.indexOf(l)<0}));
 }
 function hubCatsPresent(){
-  var set={}; CH.forEach(function(c){ if(!c.geo&&hubPlayable(c))set[catOf(c)]=1; });
+  var set={}; CH.forEach(function(c){ if(!c.geo&&!c.jio&&hubPlayable(c))set[catOf(c)]=1; });
   return CAT_ORDER.filter(function(c){return set[c]});
 }
 function buildHub(){
   var host=document.getElementById('hub'); if(!host)return;
   host.innerHTML=''+
     '<div class="hub-bar"><div class="hub-logo"><svg class="bloom"><use href="#bloom"/></svg><b>Aura</b></div>'+
+      '<button class="hub-ic hub-jio'+(jioSignedIn()?' on':'')+'" id="hubJio" title="Jio TV"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg></button>'+
       '<button class="hub-ic" id="hubSearch" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></button>'+
       '<button class="hub-ic" id="hubFav" title="Favourites"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg></button>'+
       '<button class="hub-ic" id="hubHelp" title="About"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg></button></div>'+
@@ -2200,6 +2339,7 @@ function buildHub(){
   document.getElementById('hubSearch').onclick=openSearch;
   document.getElementById('hubHelp').onclick=openHelp;
   document.getElementById('hubFav').onclick=toggleHubFavView;
+  var jb=document.getElementById('hubJio'); if(jb)jb.onclick=openJioTV;
   syncHubFavBtn();
   renderHubRows();
 }
@@ -2222,7 +2362,7 @@ function setHubFilter(kind,val){
   document.getElementById('main').scrollTo({top:0,behavior:'auto'});
 }
 function hubRowsFor(){
-  var normal=CH.filter(function(c){return !c.geo&&hubPlayable(c)});
+  var normal=CH.filter(function(c){return !c.geo&&!c.jio&&hubPlayable(c)});
   function byCat(cat,pool){return (pool||normal).filter(function(c){return catOf(c)===cat}).sort(function(a,b){return a.num-b.num})}
   function byLang(l,pool){return (pool||normal).filter(function(c){return (c.lang||'Other')===l}).sort(function(a,b){return a.num-b.num})}
   if(hubFavView){
@@ -2260,7 +2400,7 @@ function renderHubRows(){
   // the filter chips are irrelevant in the favourites-only view
   var filterBar=document.querySelector('.hub-filters'); if(filterBar)filterBar.style.display=hubFavView?'none':'';
   // hero only in the unfiltered home view
-  var normal=CH.filter(function(c){return !c.geo&&hubPlayable(c)});
+  var normal=CH.filter(function(c){return !c.geo&&!c.jio&&hubPlayable(c)});
   hubHeroList=normal.filter(function(c){return c.logo&&isHD(c)&&/Movies|Entertainment/.test(catOf(c))}).slice(0,6);
   if(hubHeroList.length<4)hubHeroList=normal.filter(function(c){return c.logo}).slice(0,6);
   var hero=document.getElementById('hubHero'); hero.style.display=filtered?'none':'';
@@ -2380,6 +2520,7 @@ function finish(){
     buildHub();                      // streaming-style home for web + phone app
   }
   setHero(currentNum); renderDots(); tick();
+  jioBootLoad();                      // pull the viewer's Jio channels if signed in
   loadEPG();
   // advance now/next + progress every 30s; refresh the guide every 30 min
   setInterval(function(){ if(EPG_READY){updateHeroEpg(); updateCardProgs();
