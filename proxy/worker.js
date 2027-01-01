@@ -355,51 +355,59 @@ export default {
     }
 
     // ---- Airtel Xstream: sign-in + playback (the viewer's own Airtel plan) ----
-    // Send a one-time passcode to the viewer's Airtel number.
+    // Step 1: POST /v8/user/login with requireOtp:true — signed with the app's
+    // anonymous credential, this sends the OTP AND mints a fresh device session
+    // (uid/token) which step 2 uses to sign the verify. (The old generateOtp
+    // endpoint is dead — it returns "Illegal Argument".)
+    function atvLoginBody(extra) {
+      return JSON.stringify(Object.assign({ deviceType: "Airtel Xstream", deviceKey: ATV_DEVKEY }, extra));
+    }
+    async function atvLogin(uid, token, did, body) {
+      const path = "/v8/user/login";
+      const query = atvQuery([]);
+      const utkn = await atvUtkn(uid, token, "POST", path, query, body);
+      const r = await fetch(ATV_API + path + "?" + query, {
+        method: "POST",
+        headers: atvHeaders(utkn, did, { "x-atv-imsi": "", "x-atv-network-type": "1", "x-atv-last-purge": "0" }),
+        body,
+      });
+      const d = await r.json().catch(() => ({}));
+      return { status: r.status, d };
+    }
     if (here.pathname === "/airtel/otp" && request.method === "POST") {
       let b = {}; try { b = await request.json(); } catch {}
       const msisdn = atvMsisdn(b.number);
       if (!msisdn) return jjson({ ok: false, error: "bad number" }, 400);
       try {
-        const path = "/v2/user/profile/generateOtp";
-        const query = atvQuery([]);
-        const body = JSON.stringify({ msisdn, msgTxt: ATV_OTPMSG });
-        const utkn = await atvUtkn("", "", "POST", path, query, body);
-        const r = await fetch(ATV_API + path + "?" + query, { method: "POST", headers: atvHeaders(utkn, atvDid(b.did)), body });
-        const d = await r.json().catch(() => ({}));
-        return jjson({ ok: r.ok && d.success !== false, status: r.status, error: d.errortitle || d.message || "", sent: msisdn, code: d.errorcode || "" });
+        const body = atvLoginBody({ requireOtp: "true", msisdn, wifi: "1" });
+        const { status, d } = await atvLogin("", "", atvDid(b.did), body);   // anonymous
+        // Airtel returns a device uid/token here even before OTP entry.
+        if (d.token && d.uid) {
+          return jjson({ ok: true, duid: d.uid, dtoken: d.token, detected: !!d.msisdnDetected, sent: msisdn });
+        }
+        return jjson({ ok: false, error: d.errortitle || d.message || "couldn’t send the code", sent: msisdn, code: d.errorcode || status });
       } catch (e) { return jjson({ ok: false, error: "send failed" }, 502); }
     }
-    // Verify the passcode → returns the Airtel sign-in tokens.
+    // Step 2: POST /v8/user/login with requireOtp:false + the OTP — signed with
+    // the device session (duid/dtoken) from step 1 — returns the authenticated
+    // account (uid/token/authToken + circle/language).
     if (here.pathname === "/airtel/verify" && request.method === "POST") {
       let b = {}; try { b = await request.json(); } catch {}
       const msisdn = atvMsisdn(b.number);
       const otp = String(b.otp || "").trim();
       try {
-        const query = atvQuery([]);
-        const body = JSON.stringify({ deviceType: "Airtel Xstream", deviceKey: ATV_DEVKEY, requireOtp: "false", msisdn, otp, wifi: "1" });
-        const did = atvDid(b.did);
-        let out = null, lastErr = "";
-        for (const path of ["/v8/user/login", "/v5/user/login"]) {
-          const utkn = await atvUtkn("", "", "POST", path, query, body);
-          const r = await fetch(ATV_API + path + "?" + query, {
-            method: "POST",
-            headers: atvHeaders(utkn, did, { "x-atv-imsi": "", "x-atv-network-type": "1", "x-atv-last-purge": "0" }),
-            body,
+        const body = atvLoginBody({ requireOtp: "false", msisdn, otp, wifi: "1" });
+        const { status, d } = await atvLogin(b.duid || "", b.dtoken || "", atvDid(b.did), body);
+        if ((status >= 200 && status < 300) && d.success && d.token) {
+          const props = d.properties || (d.userConfig && d.userConfig.userProperties) || {};
+          const lang = String(props.ln || props.lg || "hi").split(",")[0];
+          return jjson({
+            ok: true, uid: d.uid || "", token: d.token || "",
+            authToken: d.authToken || d.auth_token || "",
+            circle: props.cl || "", lang: lang, cp: props.cp || "",
           });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.success && d.token) {
-            const props = d.properties || {};
-            out = {
-              ok: true, uid: d.uid || "", token: d.token || "",
-              authToken: d.authToken || d.auth_token || "",
-              circle: props.cl || "", lang: props.ln || "hi", cp: props.cp || "",
-            };
-            break;
-          }
-          lastErr = (d.errortitle || d.message || ("status " + r.status));
         }
-        return out ? jjson(out) : jjson({ ok: false, error: lastErr || "Invalid code" }, 401);
+        return jjson({ ok: false, error: d.errortitle || d.message || "Invalid code", code: d.errorcode || status }, 401);
       } catch (e) { return jjson({ ok: false, error: "verify failed" }, 502); }
     }
     // The viewer's Airtel channel list.

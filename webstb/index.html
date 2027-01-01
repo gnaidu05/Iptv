@@ -1034,8 +1034,10 @@ var ATV_CH=[];
 function atvSignedIn(){ return !!(ATV&&ATV.uid&&ATV.token); }
 function atvSave(){ try{localStorage.setItem('atv_auth',JSON.stringify(ATV))}catch(e){} }
 function atvPost(path,body){ return fetch(PROXY+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.json()}); }
-function atvSendOtp(num){ return atvPost('/airtel/otp',{number:num,did:ATV.did}); }
-function atvVerify(num,otp){ return atvPost('/airtel/verify',{number:num,otp:otp,did:ATV.did}).then(function(d){
+function atvSendOtp(num){ return atvPost('/airtel/otp',{number:num,did:ATV.did}).then(function(d){
+  if(d&&d.ok){ ATV.duid=d.duid; ATV.dtoken=d.dtoken; }   // device session for verify
+  return d; }); }
+function atvVerify(num,otp){ return atvPost('/airtel/verify',{number:num,otp:otp,did:ATV.did,duid:ATV.duid,dtoken:ATV.dtoken}).then(function(d){
   if(d&&d.ok){ ATV.uid=d.uid;ATV.token=d.token;ATV.authToken=d.authToken;ATV.circle=d.circle;ATV.lang=d.lang;ATV.cp=d.cp; atvSave(); } return d; }); }
 function atvLogout(){ var did=ATV.did; ATV={did:did}; atvSave(); ATV_CH=[]; }
 var ATV_LANG={hi:'Hindi',en:'English',ta:'Tamil',te:'Telugu',kn:'Kannada',ml:'Malayalam',bn:'Bengali',mr:'Marathi',gu:'Gujarati',pa:'Punjabi',or:'Odia',bh:'Bhojpuri',ur:'Urdu',as:'Assamese',ne:'Nepali'};
