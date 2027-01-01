@@ -51,6 +51,41 @@ function jioAuthHeaders(c) {
   };
 }
 
+// ---- Airtel Xstream (the viewer signs in with their OWN Airtel number) ----
+// Requests are signed: x-atv-utkn = "<uid>:<base64(HMAC-SHA1(token, METHOD+path+?query+body))>".
+const ATV_API = "https://api.airtel.tv";
+const ATV_EPG = "https://epg.airtel.tv";
+const ATV_PLAY = "https://play.airtel.tv";
+const ATV_UA = "okhttp/4.12.0";
+const ATV_APPID = "MOBILITY";
+const ATV_DEVKEY = "APADdd8231gg";
+const ATV_FUID = "v72UE-WQrmdaed_gi53xZLV5pa02";     // fallback creds for pre-login calls
+const ATV_FTOKEN = "FKmr3XQti5C8WyRi4tRNgzgVeMk=";
+const ATV_OTPMSG = "<#> Use {OTP} as your login OTP. OTP is confidential";
+async function hmacSha1B64(keyStr, msgStr) {
+  const te = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", te.encode(keyStr), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, te.encode(msgStr));
+  let s = ""; const b = new Uint8Array(sig); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s);
+}
+async function atvUtkn(uid, token, method, path, query, body) {
+  const msg = method.toUpperCase() + path + (query ? "?" + query : "") + (body || "");
+  return (uid || ATV_FUID) + ":" + await hmacSha1B64(uid ? token : ATV_FTOKEN, msg);
+}
+function atvDid(udid) { return (udid || "openstream") + ":Phone:Android:34:13164:1.124.6:openstream:Airtel Xstream"; }
+function atvHeaders(utkn, did, extra) {
+  return Object.assign({
+    "Content-Type": "application/json", "x-atv-utkn": utkn, "x-atv-did": did,
+    "x-atv-traceid": (did.split(":")[0] || "trace"), "User-Agent": ATV_UA,
+  }, extra || {});
+}
+// Build the exact query string (appId first, then the given ordered pairs), URL-encoded.
+function atvQuery(pairs) {
+  const all = [["appId", ATV_APPID]].concat(pairs || []);
+  return all.map(function (p) { return encodeURIComponent(p[0]) + "=" + encodeURIComponent(p[1]); }).join("&");
+}
+
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/125.0 Safari/537.36";
@@ -310,6 +345,98 @@ export default {
         const buf = await lr.arrayBuffer();
         return new Response(buf, { status: lr.status, headers: { ...CORS, "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
       } catch (e) { return new Response("license failed", { status: 502, headers: CORS }); }
+    }
+
+    // ---- Airtel Xstream: sign-in + playback (the viewer's own Airtel plan) ----
+    // Send a one-time passcode to the viewer's Airtel number.
+    if (here.pathname === "/airtel/otp" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      const msisdn = String(b.number || "").trim();
+      if (!msisdn) return jjson({ ok: false, error: "bad number" }, 400);
+      try {
+        const path = "/v2/user/profile/generateOtp";
+        const query = atvQuery([]);
+        const body = JSON.stringify({ msisdn, msgTxt: ATV_OTPMSG });
+        const utkn = await atvUtkn("", "", "POST", path, query, body);
+        const r = await fetch(ATV_API + path + "?" + query, { method: "POST", headers: atvHeaders(utkn, atvDid(b.did)), body });
+        const d = await r.json().catch(() => ({}));
+        return jjson({ ok: r.ok && d.success !== false, status: r.status, error: d.errortitle || d.message || "" });
+      } catch (e) { return jjson({ ok: false, error: "send failed" }, 502); }
+    }
+    // Verify the passcode → returns the Airtel sign-in tokens.
+    if (here.pathname === "/airtel/verify" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      const msisdn = String(b.number || "").trim();
+      const otp = String(b.otp || "").trim();
+      try {
+        const query = atvQuery([]);
+        const body = JSON.stringify({ deviceType: "Airtel Xstream", deviceKey: ATV_DEVKEY, requireOtp: "false", msisdn, otp, wifi: "1" });
+        const did = atvDid(b.did);
+        let out = null, lastErr = "";
+        for (const path of ["/v8/user/login", "/v5/user/login"]) {
+          const utkn = await atvUtkn("", "", "POST", path, query, body);
+          const r = await fetch(ATV_API + path + "?" + query, {
+            method: "POST",
+            headers: atvHeaders(utkn, did, { "x-atv-imsi": "", "x-atv-network-type": "1", "x-atv-last-purge": "0" }),
+            body,
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.success && d.token) {
+            const props = d.properties || {};
+            out = {
+              ok: true, uid: d.uid || "", token: d.token || "",
+              authToken: d.authToken || d.auth_token || "",
+              circle: props.cl || "", lang: props.ln || "hi", cp: props.cp || "",
+            };
+            break;
+          }
+          lastErr = (d.errortitle || d.message || ("status " + r.status));
+        }
+        return out ? jjson(out) : jjson({ ok: false, error: lastErr || "Invalid code" }, 401);
+      } catch (e) { return jjson({ ok: false, error: "verify failed" }, 502); }
+    }
+    // The viewer's Airtel channel list.
+    if (here.pathname === "/airtel/channels" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      if (!b.uid || !b.token) return jjson({ ok: false, error: "not signed in" }, 401);
+      try {
+        const path = "/app/v3/content/channels";
+        const pairs = [];
+        if (b.circle) pairs.push(["cl", b.circle]);
+        pairs.push(["ln", b.lang || "hi"]);
+        const query = atvQuery(pairs);
+        const utkn = await atvUtkn(b.uid, b.token, "GET", path, query, "");
+        const r = await fetch(ATV_EPG + path + "?" + query, { headers: atvHeaders(utkn, atvDid(b.did)) });
+        const body = await r.text();
+        return new Response(body, { status: r.status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=300" } });
+      } catch (e) { return jjson({ ok: false, error: "channels failed" }, 502); }
+    }
+    // Resolve an Airtel channel to a playable URL (HLS) or flag it DRM.
+    if (here.pathname === "/airtel/play" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      const contentId = String(b.contentId || "").trim();
+      if (!contentId || !b.uid) return jjson({ ok: false, error: "not signed in" }, 401);
+      try {
+        const path = "/v4/user/content/playback";
+        const lang = b.lang || "hi";
+        const query = atvQuery([["contentId", contentId], ["psl", ""], ["usl", lang]]);
+        const extra = {};
+        if (b.cp) extra["x-atv-cp"] = b.cp;
+        if (b.authToken) extra["x-atv-stkn"] = b.authToken;
+        const utkn = await atvUtkn(b.uid, b.token, "GET", path, query, "");
+        const r = await fetch(ATV_PLAY + path + "?" + query, { headers: atvHeaders(utkn, atvDid(b.did), extra) });
+        const d = await r.json().catch(() => ({}));
+        const pb = d.playback || {};
+        let url = pb.playUrl || (pb.shift && pb.shift.url) || "";
+        const drm = d.drm && d.drm.licenceUrl ? d.drm : null;
+        if (!url) return jjson({ ok: false, error: (d.errortitle || d.message || "no stream (not in your plan?)") }, 403);
+        if (drm) {
+          // Airtel issues DRM licences only to its own STB client, so these
+          // channels can't be played here — report it clearly.
+          return jjson({ ok: true, type: "drm", url, headers: pb.headers || {}, drmHost: (function () { try { return new URL(drm.licenceUrl).host; } catch { return ""; } })() });
+        }
+        return jjson({ ok: true, type: /\.mpd(\?|$)/i.test(url.split("?")[0]) ? "dash" : "hls", url, headers: pb.headers || {} });
+      } catch (e) { return jjson({ ok: false, error: "play failed" }, 502); }
     }
 
     const target = here.searchParams.get("url");
