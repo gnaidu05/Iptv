@@ -500,9 +500,9 @@
   .station .htile-art img{width:74%;height:72%;object-fit:contain}
   .station .htile-art .ph{font:700 24px var(--display);letter-spacing:-.03em;color:#c8bedc}
   #hub .station .htile-nm{display:block;font:550 14px/34px system-ui;margin:4px 30px 0 1px;height:34px}
-  #hub .station .htile-fav{width:36px;height:38px;top:auto;bottom:-2px;right:-6px;color:#9f97ac;border:0;box-shadow:none;background:none;backdrop-filter:none}
-  #hub .station .htile-fav.on svg{color:var(--p2);fill:var(--p2)}
-  #hub .station .htile-fav:hover{color:white}
+  #hub .htile-fav{width:36px;height:38px;top:auto;bottom:-2px;right:-6px;color:#9f97ac;border:0;box-shadow:none;background:none;backdrop-filter:none}
+  #hub .htile-fav.on svg{color:var(--p2);fill:var(--p2)}
+  #hub .htile-fav:hover{color:white}
   #hub .see-all{margin-left:auto;font:550 13px system-ui;color:#eeaabe;cursor:pointer;border:none;background:none;padding:8px 0 8px 10px}
   .empty{padding:0 var(--gutter);color:#c7bfcd;line-height:1.55}
   .more,#resetCodec{display:block;background:#23202c;border:1px solid var(--line2);border-radius:12px;font-size:14px;color:white;min-height:44px;padding:10px 17px;cursor:pointer}
@@ -641,6 +641,20 @@
     .ns-actions{margin-top:16px;max-width:480px}
     .ns-actions #pJioBtn{flex-basis:auto}
   }
+  .ott-tile{position:relative}
+  .ott-open{display:block;border:0;background:none;padding:0;width:100%;color:inherit;text-align:left;cursor:pointer;border-radius:15px}
+  .ott-open .htile-nm,.ott-open .htile-sub{display:block}
+  .ott-art[data-theme=airtel]{background:radial-gradient(ellipse at 100% 0,#cb474d55,transparent 70%),linear-gradient(135deg,#812432,#341529)}
+  .ott-art[data-theme=live]{background:linear-gradient(130deg,#532039,#26162d)}
+  .ott-art[data-theme=zee]{background:linear-gradient(130deg,#512461,#24163e)}
+  .ott-art[data-theme=sony]{background:linear-gradient(130deg,#175976,#172450)}
+  #hub .ott-tile .htile-sub{height:32px;line-height:32px;padding-right:28px;margin-top:3px}
+  #hub .grid .ott-art{font-size:15px}
+  #hub .grid .ott-tile .htile-sub{font-size:12px}
+  #hub .ott-note{font:400 14px/1.5 system-ui;color:#b6acbf;padding:16px var(--gutter) 0;margin:0}
+  #hub .ott-note+.hrow{margin-top:14px}
+  #hub .hrow-h .see-all{flex-shrink:0}
+  @media(max-width:380px){#hub .on-demand .hrow-h{font-size:17px}}
 </style>
 </head>
 <body>
@@ -846,7 +860,7 @@
   <div class="s-in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
     <input id="sInput" aria-label="Search channels, movies and series" placeholder="Search Aura" autocomplete="off">
     <button id="sClose" aria-label="Close search">Cancel</button></div>
-  <div class="s-hint">Search by channel name, number, movie or series</div>
+  <div class="s-hint">Search by title, channel, number, language or app</div>
   <div id="sResults"></div>
 </div>
 
@@ -887,7 +901,7 @@
      a TV's cold start crawl. The weekly refresh changes it; launches pick that
      up on revalidation. -->
 <script src="channels.js"></script>
-<script src="ott.js"></script>
+<script src="ott.js?v=25"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -1041,30 +1055,52 @@ var PLAYALL=(_qs.get('app')==='1')||window.AURA_PLAYALL===true;
 // real shell, not on PLAYALL, or non-CORS channels fail in a normal browser.
 var NATIVE_APP=!!(window.AuraShell);
 // Older shells open every URL in their privileged WebView. Keep OTT off on those builds.
+var XSTREAM='Airtel Xstream Play';
 function validOtt(m){
   if(!m || !m.name || typeof m.url!=='string')return false;
+  if(/[\r\n]/.test(m.url))return false;
+  if(m.provider===XSTREAM){
+    var path={Movie:'movies',Series:'tv-shows','Live TV':'player'}[m.type];
+    return !!path && m.url.indexOf('https://www.airtelxstream.in/'+path+'/')===0 &&
+      /^https:\/\/www\.airtelxstream\.in\/(movies|tv-shows|player)\/[a-z0-9-]+\/[a-zA-Z0-9_-]+$/.test(m.url);
+  }
   return (m.provider==='ZEE5' && /^https:\/\/www\.zee5\.com\/(movies|web-series)\/details\/[a-z0-9-]+\/[a-z0-9-]+$/.test(m.url)) ||
     (m.provider==='Sony LIV' && /^https:\/\/www\.sonyliv\.com\/(movies|shows)\/[a-z0-9-]+$/.test(m.url));
 }
 var OTT=(NATIVE_APP && _qs.get('ott')!=='1')?[]:(window.AURA_OTT||[]).filter(validOtt);
+var needsXstreamUpdate=NATIVE_APP&&_qs.get('xstream')!=='1';
+var ottSaved=new Set();
+try{ottSaved=new Set(JSON.parse(localStorage.getItem('aura_ott_saved')||'[]'))}catch(e){}
+function savedOtt(){return OTT.filter(function(m){return ottSaved.has(m.url)})}
+function toggleOtt(m){
+  if(ottSaved.has(m.url))ottSaved.delete(m.url);else ottSaved.add(m.url);
+  try{localStorage.setItem('aura_ott_saved',JSON.stringify(Array.from(ottSaved)))}catch(e){toast('Saved for this session only.')}
+}
+function ottInfo(m){return [m.lang||m.genre,m.type].filter(Boolean).join(' · ')}
 function openOtt(m){
   if(OTT.indexOf(m)<0 || !validOtt(m))return;
+  if(m.provider===XSTREAM&&needsXstreamUpdate){toast('Update Aura to v2.5 to open Airtel Xstream Play.');return}
   if(NATIVE_APP)location.assign(m.url); // the updated shell intercepts this navigation
   else window.open(m.url,'_blank','noopener,noreferrer');
 }
 function ottTile(m){
-  var d=document.createElement('div');
-  d.className='htile ott-tile'; d.tabIndex=TV?-1:0;
-  d.setAttribute('role','link');
-  d.setAttribute('aria-label',m.name+' · '+m.lang+' · Open on '+m.provider);
-  var art=document.createElement('div'); art.className='htile-art ott-art';
-  art.style.background=m.provider==='ZEE5'?'linear-gradient(130deg,#512461,#24163e)':'linear-gradient(130deg,#175976,#172450)';
-  art.textContent=m.name; d.appendChild(art);
-  if(TV){var label=document.createElement('div');label.className='htile-nm';label.textContent=m.provider;d.appendChild(label)}
-  var sub=document.createElement('div'); sub.className='htile-sub';
-  sub.textContent=m.lang+' · '+m.type; d.appendChild(sub);
-  d.onclick=function(){openOtt(m)};
-  if(!TV)d.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();openOtt(m)}};
+  var d=document.createElement('div');d.className='htile ott-tile';
+  var link=document.createElement(TV?'div':'button');
+  link.className='ott-open';link.setAttribute('aria-label',m.name+' · '+ottInfo(m)+' · Open on '+m.provider);
+  var art=document.createElement('span'); art.className='htile-art ott-art';
+  art.dataset.theme=m.provider===XSTREAM?(m.type==='Live TV'?'live':'airtel'):m.provider==='ZEE5'?'zee':'sony';
+  art.textContent=m.name;link.appendChild(art);
+  if((TV&&tvFavView)||(!TV&&hubFavView)){
+    var label=document.createElement('span');label.className='htile-nm';label.textContent=m.provider;link.appendChild(label);
+  }
+  var sub=document.createElement('span');sub.className='htile-sub';sub.textContent=ottInfo(m);link.appendChild(sub);
+  link.onclick=function(){openOtt(m)};d.appendChild(link);
+  if(!TV){
+    var heart=heartButton();d.appendChild(heart);
+    function sync(){syncHeart(heart,ottSaved.has(m.url),m.name+' · '+m.provider)}
+    heart.onclick=function(){toggleOtt(m);if(hubFavView)renderHubRows();else sync()};
+    sync();
+  }
   return d;
 }
 // TV / 10-foot mode: the native shell adds &tv=1 on a television. Enables the
@@ -1842,25 +1878,41 @@ function closeSearch(){document.getElementById('search').classList.remove('show'
 function searchRender(q){
   var res=document.getElementById('sResults'); res.innerHTML='';
   if(!q){res.innerHTML='';return}
-  var needle=q.trim().toLowerCase().replace(/\s+/g,'');
-  if(!needle)return;
-  function match(fields){return fields.some(function(v){return String(v||'').toLowerCase().replace(/\s+/g,'').indexOf(needle)>=0})}
+  function clean(value){return String(value||'').toLowerCase().replace(/[\s.,'’!:_-]+/g,'')}
+  var needle=clean(q);if(!needle)return;
+  var providerQuery=needle.includes('sonyliv')?'sonyliv':needle.includes('zee5')?'zee5':null;
+  var words=q.trim().split(/\s+/).map(clean).filter(Boolean);
+  function match(fields,type){
+    var values=fields.map(clean);
+    if(values[0].includes(needle))return true;
+    if(providerQuery&&!values.includes(providerQuery))return false;
+    if(words.length>1){
+      if((words.includes('movie')||words.includes('movies'))&&type!=='Movie')return false;
+      if(words.includes('series')&&type!=='Series')return false;
+      if(words.includes('live')&&type!=='Live TV')return false;
+    }
+    if(type==='Movie')values.push('movies');
+    return values.some(function(v){return v.includes(needle)})||
+      words.every(function(word){return values.some(function(v){return v.includes(word)})});
+  }
   function result(title,detail,action){
     var d=document.createElement('div');d.className='cardc';d.tabIndex=0;d.setAttribute('role','button');
     var a=document.createElement('div');a.className='c-name';a.textContent=title;d.appendChild(a);
     var b=document.createElement('div');b.className='c-sub';b.textContent=detail;d.appendChild(b);
     d.onclick=function(){closeSearch();action()};res.appendChild(d);
   }
-  OTT.filter(function(m){return match([m.name,m.provider,m.lang])}).slice(0,20).forEach(function(m){
-    result(m.name,'Open on '+m.provider,function(){openOtt(m)});
-  });
-  VOD.filter(function(m){return match([m.name])}).slice(0,10).forEach(function(m){
+  OTT.filter(function(m){return match([m.name,m.provider,m.lang,m.genre,m.type,m.provider===XSTREAM?'xtreme xstream':''],m.type)})
+    .sort(function(a,b){return Number(clean(b.name)===needle)-Number(clean(a.name)===needle)})
+    .forEach(function(m){
+      result(m.name,ottInfo(m)+' · Open on '+m.provider,function(){openOtt(m)});
+    });
+  VOD.filter(function(m){return match([m.name,m.group,"Free movie"],"Movie")}).slice(0,10).forEach(function(m){
     result(m.name,'Free movie',function(){playVOD(m)});
   });
-  SERIES.filter(function(m){return match([m.show])}).slice(0,10).forEach(function(m){
+  SERIES.filter(function(m){return match([m.show,m.genre,"Free series"],"Series")}).slice(0,10).forEach(function(m){
     result(m.show,'Free series',function(){openEpisodes(m)});
   });
-  var list=CH.filter(function(c){return match([c.name])||String(c.num)===needle}).slice(0,40);
+  var list=CH.filter(function(c){return match([c.name,c.lang,c.jio?'JioTV':'Live TV',catOf(c)],'Live TV')||String(c.num)===needle}).slice(0,40);
   list.forEach(function(c){
     result(hubClean(c.name),[c.jio?'JioTV':'Live TV',c.num,c.lang].filter(Boolean).join(' · '),function(){playChannel(c.num)});
   });
@@ -2050,7 +2102,7 @@ function moveFocus(d){focusIndex=Math.max(0,Math.min(visible.length-1,focusIndex
    logos revealed in a window around focus) so a low-power TV box stays fast.
    Up/Down = row, Left/Right = channel, OK = play, G = favourite. */
 function tvPlayable(c){ return !(c.px&&!canPx()); }
-var tvBrowse=false;
+var tvBrowse=false,tvOtt=_qs.get('tab')==='ott';
 var tvRows=[], tvRow=0, tvCols=[], tvZone='rails', tvBarIdx=0, tvFavView=false;
 window.tvImgErr=function(im){var s=document.createElement('span');s.className='ph';
   s.textContent=im.getAttribute('data-ph')||''; if(im.parentNode)im.replaceWith(s);};
@@ -2058,16 +2110,17 @@ window.tvImgErr=function(im){var s=document.createElement('span');s.className='p
 function buildTVHome(){
   var host=document.getElementById('tvhome'); if(!host)return;
   if(tvFavView){
-    var fav=savedChannels().sort(function(a,b){return a.num-b.num});
-    tvRows=[{title:fav.length?'Your Favourites':'To save a channel, press OK during playback and select the heart.',items:fav,circ:false,built:false,track:null}];
+    tvRows=favouriteRows();
+    if(!tvRows[0].items.length)tvRows[0].title='To save a channel, press OK during playback and select the heart.';
   } else {
-    tvRows=(tvBrowse?tvDirectory():homeRowDefs(16)).map(function(r){return {title:r.title,items:r.items,circ:r.circ,vod:r.vod,series:r.series,ott:r.ott,built:false,track:null}});
+    tvRows=tvOtt?onDemandRows():tvBrowse?tvDirectory():homeRowDefs(16);
     if(!tvRows.length)tvRows=[{title:'All channels',items:CH.slice(0,16),circ:false,built:false,track:null}];
   }
   tvCols=tvRows.map(function(){return 0});
   tvRow=Math.max(0,Math.min(tvRow,tvRows.length-1));
   host.innerHTML='<div id="tvbar"><span class="brand">Aura</span>'+
     '<button class="tvbtn" data-act="browse">'+(tvBrowse?'Home':'Live TV')+'</button>'+
+    '<button class="tvbtn" data-act="ott">'+(tvOtt?'Home':'OTT')+'</button>'+
     '<button class="tvbtn" data-act="search">Search</button>'+
     '<button class="tvbtn'+(tvFavView?' on':'')+'" data-act="favs">Favourites</button>'+
     '<button class="tvbtn" data-act="settings">Settings</button>'+
@@ -2138,9 +2191,9 @@ function tvFocus(r,i){
   track.parentNode.scrollIntoView({block:'center',behavior:'auto'});
   var c=tvRows[r].items[i]; if(!inPlayer&&c&&c.num!=null)currentNum=c.num;
 }
-function tvBarAct(a){ if(a==='browse'){tvFavView=false;tvBrowse=!tvBrowse;tvRow=0;buildTVHome()}else if(a==='search')openSearch(); else if(a==='settings')openHelp(); else if(a==='favs')toggleTVFavView(); }
+function tvBarAct(a){ if(a==='browse'||a==='ott'){tvFavView=false;tvOtt=a==='ott'&&!tvOtt;tvBrowse=a==='browse'&&!tvBrowse;tvRow=0;buildTVHome()}else if(a==='search')openSearch(); else if(a==='settings')openHelp(); else if(a==='favs')toggleTVFavView(); }
 function toggleTVFavView(){
-  tvBrowse=false;tvFavView=!tvFavView;
+  tvBrowse=false;tvOtt=false;tvFavView=!tvFavView;
   tvRow=0; buildTVHome();        // rebuilds rows + focuses the first tile (rails)
 }
 function focusEmptyFavourites(){
@@ -2178,13 +2231,16 @@ function homeNavTV(e){
   else if(k==='ArrowUp'){ if(tvRow>0)tvFocus(tvRow-1,tvCols[tvRow-1]!=null?tvCols[tvRow-1]:0);
     else { tvZone='bar'; tvBarIdx=0; var bb=tvBarBtns(); if(bb[0])bb[0].classList.add('kbf'); document.getElementById('main').scrollTo({top:0,behavior:'auto'}); } }
   else if(k==='Enter'){ var c=row.items[col]; if(c){ row.ott?openOtt(c):row.series?openEpisodes(c):row.vod?playVOD(c):playChannel(c.num); } }
-  else if(k==='g'||k==='G'){ var cf=row.items[col]; if(cf&&!row.ott&&!row.vod&&!row.series){ toggleFav(cf.num);
+  else if(k==='g'||k==='G'){ var cf=row.items[col];
+    if(cf&&row.ott){toggleOtt(cf);toast(ottSaved.has(cf.url)?'Saved to Favourites':'Removed from Favourites');if(tvFavView)buildTVHome()}
+    if(cf&&!row.ott&&!row.vod&&!row.series){ toggleFav(cf.num);
       if(tvFavView){ // un-favouriting here should drop the tile from the list
         tvRow=0; tvCols[0]=Math.max(0,col-(favs.has(cf.num)?0:1)); buildTVHome(); }
       else { var card=tvTileAt(tvRow,col), art=card&&card.querySelector('.htile-art');
         if(art){ var dot=art.querySelector('.htile-favdot'); if(favs.has(cf.num)&&!dot){var s=document.createElement('span');s.className='htile-favdot';s.textContent='❤';art.appendChild(s);} else if(!favs.has(cf.num)&&dot){dot.remove();} } } } }
   else if((k==='Escape'||k==='Backspace')&&tvFavView){ toggleTVFavView(); }
   else if((k==='Escape'||k==='Backspace')&&tvBrowse){tvBarAct('browse')}
+  else if((k==='Escape'||k==='Backspace')&&tvOtt){tvBarAct('ott')}
   else if(k==='/'){ openSearch(); }
   else return false;
   e.preventDefault(); return true;
@@ -2320,7 +2376,7 @@ window.auraBack=function(){
     // Back from the home content itself exits the app.
     if(poweredOn&&!TV&&(hubTab!=='home'||hubFavView)){setHubTab('home');return true}
     if(poweredOn&&TV){
-      if(tvFavView||tvBrowse){tvFavView=false;tvBrowse=false;tvRow=0;buildTVHome();return true}
+      if(tvFavView||tvBrowse||tvOtt){tvOtt=false;tvFavView=false;tvBrowse=false;tvRow=0;buildTVHome();return true}
       if(tvZone!=='rails'){ tvZone='rails'; tvFocus(tvRow,tvCols[tvRow]||0); return true; }
       return false;
     }
@@ -2370,13 +2426,21 @@ function hubClean(n){ return (n||'').replace(/\s*\(.*?\)\s*/,' ').trim(); }
 // Stable colour per channel so each tile/hero has its own tint.
 function hubHue(c){ var s=(c.name||'')+c.num,h=0; for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360; return h; }
 function hubArtBg(c){ var h=hubHue(c); return 'linear-gradient(135deg,hsl('+h+',55%,22%),hsl('+((h+40)%360)+',60%,13%))'; }
-var hubTab='home',hubLang='ALL',hubCat='ALL',hubFavView=false,hubPool=[],hubLimit=48;
+var hubTab=_qs.get('tab')==='ott'?'ott':'home',hubLang='ALL',hubCat='ALL',hubFavView=false,hubPool=[],hubLimit=48;
 function freeChannels(){return CH.filter(function(c){return !c.jio&&!c.atv&&hubPlayable(c)})}
 function savedChannels(){return CH.filter(function(c){return favs.has(c.num)&&(c.jio||hubPlayable(c))})}
+function favouriteRows(){
+  var live=savedChannels(),ott=savedOtt(),rows=[];
+  if(live.length||!ott.length)rows.push({title:'Favourites',items:live,grid:true});
+  if(ott.length)rows.push({title:'Saved on OTT',items:ott,ott:true,grid:true});
+  return rows;
+}
 function onDemandRows(){
   var rows=[];
-  ['ZEE5','Sony LIV'].forEach(function(name){
-    var entries=OTT.filter(function(m){return m.provider===name});
+  [XSTREAM,'Airtel Live TV','ZEE5','Sony LIV'].forEach(function(name){
+    var entries=OTT.filter(function(m){
+      return (m.provider===XSTREAM&&m.type==='Live TV'?'Airtel Live TV':m.provider)===name;
+    });
     if(entries.length)rows.push({title:name,items:entries,ott:true});
   });
   if(VOD.length)rows.push({title:'Free movies',items:VOD,vod:true});
@@ -2403,10 +2467,6 @@ function homeRowDefs(cap){
     add(pair[1],all.filter(function(c){return catOf(c)===pair[0]}),pair[0]);
   });
   if(!rows.length)add('Live TV',all,'ALL');
-  if(TV){
-    if(OTT.length)rows.push({title:'OTT',items:OTT,ott:true});
-    rows=rows.concat(onDemandRows().filter(function(r){return !r.ott}));
-  }
   return rows;
 }
 function tvDirectory(){
@@ -2501,13 +2561,29 @@ function renderHubRows(){
   renderTabs();buildFeature();
   var browse=hubTab==='free'||hubTab==='jio';
   document.getElementById('hubFilters').hidden=!browse;
-  var rows=browse?channelRows():hubFavView?[{title:'Favourites',items:savedChannels(),grid:true}]:
+  var rows=browse?channelRows():hubFavView?favouriteRows():
     hubTab==='ott'?onDemandRows():homeRowDefs(10);
   rc.textContent='';
+  if(hubTab==='ott'&&OTT.length){
+    var note=document.createElement('p');note.className='ott-note';
+    note.textContent=needsXstreamUpdate?'Update Aura to v2.5 to open Airtel titles.':'Partner titles open in their app or website.';
+    rc.appendChild(note);
+  }
   rows.forEach(function(row){
     var sec=document.createElement('section');sec.className='hrow'+(row.grid?' grid':hubTab==='ott'?' on-demand':'');sec.dataset.title=row.title;
     var h=document.createElement('h2');h.className='hrow-h';h.textContent=row.title;sec.appendChild(h);
-    if(row.ott)h.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg>');
+    if(row.ott&&!hubFavView)h.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg>');
+    if(row.ott&&!hubFavView&&row.items.length>6){
+      var expand=document.createElement('button');expand.className='see-all';
+      expand.textContent='See all '+row.items.length;expand.setAttribute('aria-expanded','false');
+      expand.onclick=function(){
+        var expanded=sec.classList.toggle('grid');
+        expand.textContent=expanded?'Show less':'See all '+row.items.length;
+        expand.setAttribute('aria-expanded',String(expanded));
+        t.scrollLeft=0;
+        Array.from(t.children).forEach(function(tile,i){tile.hidden=!expanded&&i>=6});
+      };h.appendChild(expand);
+    }
     if(row.cat){
       var see=document.createElement('button');see.className='see-all';see.textContent='See all';
       see.setAttribute('aria-label','See all '+row.title);
@@ -2516,7 +2592,7 @@ function renderHubRows(){
     }
     if(!row.items.length){
       var empty=document.createElement('p');empty.className='empty';
-      empty.textContent=hubFavView?'Tap the heart on a channel to save it here.':!JIO_CH.length&&hubTab==='jio'?
+      empty.textContent=hubFavView?'Tap the heart on a channel or title to save it here.':!JIO_CH.length&&hubTab==='jio'?
         'Waiting for JioTV channels.':'No channels match these filters.';
       sec.appendChild(empty);
       var back=document.createElement('button');back.className='more';back.textContent=hubFavView?'Browse live TV':!JIO_CH.length&&hubTab==='jio'?'Retry':'Clear filters';
@@ -2524,7 +2600,11 @@ function renderHubRows(){
       sec.appendChild(back);
     }else{
       var t=document.createElement('div');t.className='hrow-t';
-      row.items.forEach(function(c){t.appendChild(row.ott?ottTile(c):row.series?seriesTile(c):row.vod?vodTile(c):hubTile(c))});
+      row.items.forEach(function(c,i){
+        var tile=row.ott?ottTile(c):row.series?seriesTile(c):row.vod?vodTile(c):hubTile(c);
+        if(expand&&i>=6)tile.hidden=true;
+        t.appendChild(tile);
+      });
       sec.appendChild(t);
     }
     rc.appendChild(sec);
@@ -2544,18 +2624,23 @@ function hubLogo(c){
   if(c.logo)return '<img loading="lazy" decoding="async" alt="" src="'+esc(c.logo)+'" onerror="this.remove()">';
   return '';
 }
-function syncSaved(b,n){
-  var on=favs.has(n); b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
-  b.setAttribute('aria-label',(on?'Remove from favourites · ':'Add to favourites · ')+hubClean(byNum(n).name));
+function heartButton(){
+  var b=document.createElement('button');b.className='htile-fav';
+  b.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg>';
+  return b;
 }
+function syncHeart(b,on,name){
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+  b.setAttribute('aria-label',(on?'Remove from favourites · ':'Add to favourites · ')+name);
+}
+function syncSaved(b,n){syncHeart(b,favs.has(n),hubClean(byNum(n).name))}
 function hubTile(c){
   var d=document.createElement('div');d.className='htile station';
   var name=hubClean(c.name);
   d.innerHTML='<button class="station-play" aria-label="Watch '+esc(name)+'"><span class="htile-art">'+
     hubLogo(c)+'<span class="ph">'+esc(initials(c))+'</span></span>'+
-    '<span class="htile-nm">'+esc(name)+'</span></button>'+
-    '<button class="htile-fav" data-save="'+c.num+'"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg></button>';
-  var b=d.lastChild;syncSaved(b,c.num);
+    '<span class="htile-nm">'+esc(name)+'</span></button>';
+  var b=heartButton();b.dataset.save=c.num;d.appendChild(b);syncSaved(b,c.num);
   b.onclick=function(){toggleFav(c.num)};
   d.firstChild.onclick=function(){playChannel(c.num)};
   return d;

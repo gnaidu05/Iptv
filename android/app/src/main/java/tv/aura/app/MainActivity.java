@@ -44,7 +44,7 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
 
-    private static final String APP_URL = "https://gnaidu05.github.io/Iptv/webstb/?app=1&ott=1&player=24";
+    private static final String APP_URL = "https://gnaidu05.github.io/Iptv/webstb/?app=1&ott=1&player=24&xstream=1";
     private static final String HOST = "gnaidu05.github.io";
 
     private long createdAt = 0;
@@ -240,16 +240,40 @@ public class MainActivity extends Activity {
                     }
                     return true;
                 }
-                if (url.matches("https://www[.]zee5[.]com/(movies|web-series)/details/[a-z0-9-]+/[a-z0-9-]+")
-                        || url.matches("https://www[.]sonyliv[.]com/(movies|shows)/[a-z0-9-]+")) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
-                    } catch (ActivityNotFoundException | SecurityException e) {
-                        Toast.makeText(MainActivity.this, "Open the provider app and search for this title.",
-                                Toast.LENGTH_LONG).show();
-                    }
+                // Only public catalogue links leave Aura. Never load a partner
+                // sign-in page inside the WebView that exposes AuraShell.
+                if (url.matches("https://www[.]airtelxstream[.]in/(movies|tv-shows|player)/[a-z0-9-]+/[a-zA-Z0-9_-]+")) {
+                    launchPartner(uri, isTelevision() ? "tv.airtel.xstream.tvapp" : "tv.accedo.airtel.wynk");
+                } else if (url.matches("https://www[.]zee5[.]com/(movies|web-series)/details/[a-z0-9-]+/[a-z0-9-]+")) {
+                    launchPartner(uri, "com.graymatrix.did");
+                } else if (url.matches("https://www[.]sonyliv[.]com/(movies|shows)/[a-z0-9-]+")) {
+                    launchPartner(uri, "com.sonyliv");
                 }
                 return true;
+            }
+
+            private boolean tryOpen(Intent intent) {
+                try {
+                    startActivity(intent);
+                    return true;
+                } catch (ActivityNotFoundException | SecurityException missing) {
+                    return false;
+                }
+            }
+
+            private void launchPartner(Uri uri, String appId) {
+                Intent page = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
+                if (tryOpen(new Intent(page).setPackage(appId))) return;
+                if (tryOpen(page)) return;
+                // TV boxes often have no browser and only a launcher intent.
+                Intent home = new Intent(Intent.ACTION_MAIN).setPackage(appId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                boolean opened = isTelevision() && tryOpen(new Intent(home).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER));
+                if (!opened) opened = tryOpen(home.addCategory(Intent.CATEGORY_LAUNCHER));
+                Toast.makeText(MainActivity.this, opened
+                        ? "Search for this title in the partner app."
+                        : "Install the partner app or a browser to open this title.",
+                        Toast.LENGTH_LONG).show();
             }
 
             @Override
@@ -716,7 +740,7 @@ public class MainActivity extends Activity {
             web.getWebChromeClient().onHideCustomView();
             return;
         }
-        // Ask the web app to close one UI layer (player, guide, search…). It
+        // Ask the web app to close one UI layer (player, search…). It
         // returns "true" if it handled Back; otherwise we fall back to native.
         web.evaluateJavascript("(window.auraBack&&window.auraBack())?true:false", value -> {
             if (!"true".equals(value)) {
