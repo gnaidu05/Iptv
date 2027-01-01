@@ -1279,7 +1279,37 @@ function pStatus(mode,msg){var s=document.getElementById('pstatus'),sp=document.
   if(mode==='tuning'){sp.style.display='block';ns.style.display='none';document.getElementById('pmsg').style.display='block';document.getElementById('pmsg').innerHTML=msg}
   else{sp.style.display='none';document.getElementById('pmsg').style.display='none';ns.style.display='flex'}
 }
-function destroyHls(v){ if(hls){try{hls.destroy()}catch(e){} hls=null} v.removeAttribute('src'); try{v.load()}catch(e){} }
+function destroyHls(v){ if(hls){try{hls.destroy()}catch(e){} hls=null} if(jioShaka){try{jioShaka.destroy()}catch(e){} jioShaka=null;} v.removeAttribute('src'); try{v.load()}catch(e){} }
+/* ---- Jio DRM (Widevine) playback via Shaka Player ---- */
+var SHAKA_URL='https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.11.2/shaka-player.compiled.js';
+var jioShaka=null, _shakaP=null;
+function loadShaka(){ if(window.shaka)return Promise.resolve(); if(_shakaP)return _shakaP;
+  _shakaP=new Promise(function(res,rej){ var s=document.createElement('script'); s.src=SHAKA_URL; s.async=true; s.onload=res; s.onerror=function(){_shakaP=null;rej()}; document.head.appendChild(s); });
+  return _shakaP; }
+function jioAddTok(u,tok){ if(!tok||!u||u.indexOf('hdnea=')>=0)return u; return u+(u.indexOf('?')>=0?'&':'?')+'hdnea='+tok; }
+function playJioDrm(c,d){
+  var v=document.getElementById('video'); destroyHls(v);
+  var nm=document.getElementById('pnosigmsg');
+  loadShaka().then(function(){
+    if(!window.shaka||!shaka.Player.isBrowserSupported()){ if(nm)nm.innerHTML='<b>Can’t play here</b> — this browser has no Widevine DRM support. Try Chrome.'; pStatus('nosignal'); return; }
+    try{ if(jioShaka){jioShaka.destroy();jioShaka=null;} }catch(e){}
+    jioShaka=new shaka.Player(v);
+    var q=encodeURIComponent;
+    var lic=PROXY+'/jio/license?key='+q(d.key)+'&at='+q(JIO.accessToken||'')+'&sso='+q(JIO.ssoToken||'')+'&crm='+q(JIO.crm||'')+'&uid='+q(JIO.uniqueId||'')+'&did='+q(JIO.deviceId||'')+'&cid='+q(c.jioId);
+    jioShaka.configure({ drm:{ servers:{ 'com.widevine.alpha': lic } }, streaming:{ bufferingGoal:20, rebufferingGoal:4 } });
+    jioShaka.getNetworkingEngine().registerRequestFilter(function(type,req){
+      var RT=shaka.net.NetworkingEngine.RequestType;
+      if(type===RT.LICENSE) return;            // licence goes straight to /jio/license
+      var u=req.uris[0]||'';
+      if(u.indexOf(PROXY+'/jio/')===0) return;  // already proxied
+      req.uris[0]=PROXY+'/jio/m?u='+encodeURIComponent(jioAddTok(u,d.hdnea));
+    });
+    jioShaka.addEventListener('error',function(ev){ var code=(ev&&ev.detail&&ev.detail.code)||'?'; if(nm)nm.innerHTML='<b>DRM error</b> — playback failed (code '+code+').'; pStatus('nosignal'); });
+    pStatus('tuning','Tuning <b>'+esc(c.name)+'</b> (DRM)…');
+    jioShaka.load(d.mpd).then(function(){ pStatus('off'); v.play().catch(function(){}); })
+      .catch(function(err){ var code=(err&&err.code)||'?'; if(nm)nm.innerHTML='<b>Couldn’t start</b> — DRM channel failed (code '+code+'). It may not be in your plan.'; pStatus('nosignal'); });
+  }).catch(function(){ if(nm)nm.innerHTML='<b>Player unavailable</b> — couldn’t load the DRM player (no connection?).'; pStatus('nosignal'); });
+}
 
 /* Mid-playback buffering pill: show a small spinner when the stream stalls
    while playing (not during the initial tune, which has its own overlay), so
@@ -1385,7 +1415,7 @@ function playChannel(n){
       clearTimeout(jt);
       var nm=document.getElementById('pnosigmsg');
       if(!d||!d.ok){ if(nm)nm.innerHTML='<b>'+esc((d&&d.error)||'Not available')+'</b> — this channel may not be in your Jio plan.'; pStatus('nosignal'); return; }
-      if(d.type==='drm'){ if(nm)nm.innerHTML='<b>DRM channel</b> — this one is encrypted (Widevine); DRM playback is coming in the next update.'; pStatus('nosignal'); return; }
+      if(d.type==='drm'){ if(!d.key){ if(nm)nm.innerHTML='<b>DRM channel</b> — no licence key returned.'; pStatus('nosignal'); return; } playJioDrm(c,d); return; }
       var hurl=PROXY+'/jio/m?u='+encodeURIComponent(d.url);
       tune(jv,hurl,null,function(){pStatus('off');jv.play().catch(function(){})},function(){ if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Jio channel.'; pStatus('nosignal'); });
     }).catch(function(){ clearTimeout(jt); pStatus('nosignal'); });

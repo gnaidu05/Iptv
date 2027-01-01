@@ -197,12 +197,18 @@ export default {
         h["channel_id"] = channelId;
         const r = await fetch(JIO_API + "/playback/apis/v1.1/geturl?langId=6", { method: "POST", headers: h, body: form });
         const d = await r.json().catch(() => ({}));
+        const mm = d.mpd || {};
         const hls = (d.bitrates && d.bitrates.auto) || d.result || "";
-        const mpd = d.mpd && d.mpd.result;
-        if (mpd) {
-          return jjson({ ok: true, type: "drm", mpd, key: (d.mpd && d.mpd.key) || "", hdnea: d.hdnea || "" });
-        }
-        if (hls) return jjson({ ok: true, type: "hls", url: hls, hdnea: d.hdnea || "" });
+        let mpd = mm.result || (mm.bitrates && mm.bitrates.auto) || mm.auto || "";
+        let key = mm.key || d.keyUrl || "";
+        // The CDN auth token (hdnea=...) is embedded in whichever stream URL has
+        // it; copy it onto the mpd + licence URLs if they lack it (as the app does).
+        const grab = (u) => { const i = (u || "").indexOf("hdnea="); if (i < 0) return ""; let t = u.slice(i + 6); const a = t.indexOf("&"); return a < 0 ? t : t.slice(0, a); };
+        const hdnea = grab(hls) || grab(d.result) || grab(mpd) || d.hdnea || "";
+        const withTok = (u) => { if (!u || !hdnea || u.indexOf("hdnea=") >= 0) return u; return u + (u.indexOf("?") >= 0 ? "&" : "?") + "hdnea=" + hdnea; };
+        mpd = withTok(mpd); key = withTok(key);
+        if (mpd) return jjson({ ok: true, type: "drm", mpd, key, hdnea });
+        if (hls) return jjson({ ok: true, type: "hls", url: withTok(hls), hdnea });
         return jjson({ ok: false, error: d.message || "no stream (channel not in your plan?)", code: d.code || r.status }, 403);
       } catch (e) { return jjson({ ok: false, error: "play failed" }, 502); }
     }
@@ -236,12 +242,54 @@ export default {
         }).join("\n");
         return new Response(out, { status: 200, headers: { ...CORS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-store" } });
       }
+      // DASH manifest (DRM channels): inject an absolute <BaseURL> pointing at the
+      // real CDN directory, so the player resolves segment URLs to the CDN; the
+      // player's own request filter then routes each back through this proxy.
+      const isMpd = /\.mpd(\?|$)/i.test(uu.pathname) || /dash\+xml/i.test(ct);
+      if (isMpd) {
+        let text = await resp.text();
+        const dir = uu.toString().replace(/[^/]*(\?.*)?$/, "");
+        if (!/<BaseURL>/i.test(text)) {
+          text = text.replace(/(<MPD\b[^>]*>)/i, '$1<BaseURL>' + dir + '</BaseURL>');
+        }
+        return new Response(text, { status: 200, headers: { ...CORS, "Content-Type": "application/dash+xml", "Cache-Control": "no-store" } });
+      }
       const headers = new Headers(CORS);
       for (const k of ["Content-Type", "Content-Length", "Accept-Ranges", "Content-Range"]) {
         const v = resp.headers.get(k); if (v) headers.set(k, v);
       }
       headers.set("Cache-Control", "no-store");
       return new Response(resp.body, { status: resp.status, headers });
+    }
+    // Widevine licence proxy for Jio DRM channels. The browser's EME sends a
+    // binary challenge here; we forward it to Jio's licence server with the
+    // viewer's sign-in headers and return the binary licence.
+    if (here.pathname === "/jio/license" && request.method === "POST") {
+      const key = here.searchParams.get("key");
+      if (!key) return new Response("need key", { status: 400, headers: CORS });
+      let ku; try { ku = new URL(key); if (!/^https?:$/.test(ku.protocol)) throw 0; } catch { return new Response("bad key", { status: 400, headers: CORS }); }
+      const c = {
+        accessToken: here.searchParams.get("at") || "",
+        ssoToken: here.searchParams.get("sso") || "",
+        crm: here.searchParams.get("crm") || "",
+        uniqueId: here.searchParams.get("uid") || "",
+        deviceId: here.searchParams.get("did") || "",
+      };
+      const channelId = here.searchParams.get("cid") || "";
+      const body = await request.arrayBuffer();
+      const lh = {
+        accesstoken: c.accessToken, ssotoken: c.ssoToken,
+        appName: "RJIL_JioTV", "x-platform": "android", os: "android", osVersion: "13",
+        subscriberId: c.crm, crmid: c.crm, userId: c.crm, uniqueId: c.uniqueId,
+        deviceId: c.deviceId, devicetype: "phone", versionCode: "422",
+        usergroup: "tvYR7NSNn7rymo3F", channelid: channelId,
+        srno: "18000101", "User-Agent": JIO_UA, "Content-Type": "application/octet-stream",
+      };
+      try {
+        const lr = await fetch(ku.toString(), { method: "POST", headers: lh, body });
+        const buf = await lr.arrayBuffer();
+        return new Response(buf, { status: lr.status, headers: { ...CORS, "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+      } catch (e) { return new Response("license failed", { status: 502, headers: CORS }); }
     }
 
     const target = here.searchParams.get("url");
