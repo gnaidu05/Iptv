@@ -1,6 +1,8 @@
 package tv.aura.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.webkit.PermissionRequest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -42,7 +44,7 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
 
-    private static final String APP_URL = "https://gnaidu05.github.io/Iptv/webstb/?app=1&ott=1";
+    private static final String APP_URL = "https://gnaidu05.github.io/Iptv/webstb/?app=1&ott=1&player=24";
     private static final String HOST = "gnaidu05.github.io";
 
     private long createdAt = 0;
@@ -221,6 +223,22 @@ public class MainActivity extends Activity {
                 if ("https".equals(uri.getScheme()) && "gnaidu05.github.io".equals(uri.getAuthority())
                         && ("/Iptv/webstb/".equals(uri.getPath()) || "/Iptv/webstb/index.html".equals(uri.getPath()))) {
                     return false;
+                }
+                if ("https://www.jiotv.com/".equals(url)) {
+                    // Open the installed provider app, or its official site. No account data is forwarded.
+                    try {
+                        Intent jio = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                                .setPackage("com.jio.jioplay.tv").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(jio);
+                    } catch (ActivityNotFoundException | SecurityException unavailable) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                        } catch (ActivityNotFoundException | SecurityException noBrowser) {
+                            Toast.makeText(MainActivity.this, "Open JioTV on your phone to find this channel.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                    return true;
                 }
                 if (url.matches("https://www[.]zee5[.]com/(movies|web-series)/details/[a-z0-9-]+/[a-z0-9-]+")
                         || url.matches("https://www[.]sonyliv[.]com/(movies|shows)/[a-z0-9-]+")) {
@@ -538,8 +556,63 @@ public class MainActivity extends Activity {
         public String info() { return deviceInfo(); }
     }
 
-    /** Handle HTML5 fullscreen video by swapping the WebView for the video view. */
+    /** Ask for protected playback only on the hosted Aura page. */
+    private PermissionRequest mediaRequest;
+    private AlertDialog mediaDialog;
+    private boolean mediaConsentThisSession;
+
+    private boolean isAuraPage() {
+        if (web == null || web.getUrl() == null || isFinishing() || isDestroyed()) return false;
+        Uri page = Uri.parse(web.getUrl());
+        return "https".equals(page.getScheme()) && HOST.equals(page.getAuthority())
+                && ("/Iptv/webstb/".equals(page.getPath()) || "/Iptv/webstb/index.html".equals(page.getPath()));
+    }
+
+    private void finishMediaRequest(PermissionRequest request, boolean allow, boolean cancelled) {
+        if (request == null || request != mediaRequest) return;
+        mediaRequest = null;
+        AlertDialog dialog = mediaDialog;
+        mediaDialog = null;
+        if (dialog != null) dialog.dismiss();
+        if (cancelled) return;
+        if (allow && isAuraPage()) {
+            mediaConsentThisSession = true;
+            request.grant(new String[] {PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID});
+        } else {
+            request.deny();
+        }
+    }
+
     private class FullscreenChromeClient extends WebChromeClient {
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            Uri origin = request.getOrigin();
+            String[] resources = request.getResources();
+            if (origin == null || !"https".equals(origin.getScheme()) || !HOST.equals(origin.getAuthority())
+                    || !isAuraPage() || mediaRequest != null || resources.length != 1
+                    || !PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(resources[0])) {
+                request.deny();
+                return;
+            }
+            mediaRequest = request;
+            if (mediaConsentThisSession) {
+                finishMediaRequest(request, true, false);
+                return;
+            }
+            mediaDialog = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Allow protected playback?")
+                    .setMessage("Aura on gnaidu05.github.io needs a protected media identifier to request playback licences for this session.")
+                    .setPositiveButton("Allow", (dialog, which) -> finishMediaRequest(request, true, false))
+                    .setNegativeButton("Decline", (dialog, which) -> finishMediaRequest(request, false, false))
+                    .setOnCancelListener(dialog -> finishMediaRequest(request, false, false))
+                    .show();
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest request) {
+            finishMediaRequest(request, false, true);
+        }
+
         @Override
         public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
             if (m != null) appendLog("AuraWeb", m.messageLevel() + " " + m.message()
@@ -608,6 +681,7 @@ public class MainActivity extends Activity {
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (mediaDialog != null) return super.dispatchKeyEvent(event);
         if (web != null && customView == null && event.getAction() == KeyEvent.ACTION_DOWN) {
             String key = null;
             switch (event.getKeyCode()) {
@@ -677,6 +751,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        finishMediaRequest(mediaRequest, false, false);
         if (web != null) {
             web.destroy();
             web = null;
