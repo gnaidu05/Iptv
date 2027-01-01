@@ -1,6 +1,10 @@
 package tv.aura.app;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.widget.Toast;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -38,17 +42,15 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
 
-    private static final String APP_URL = "https://gnaidu05.github.io/Iptv/webstb/?app=1";
+    private static final String APP_URL = "https://gnaidu05.github.io/Iptv/webstb/?app=1&ott=1";
     private static final String HOST = "gnaidu05.github.io";
-    private static final String LOG_URL = "https://aura-proxy.gnaidu05.workers.dev/log";
 
     private long createdAt = 0;
-    private volatile boolean loggedThisLaunch = false;
 
     private void showStatus(String msg) {
         if (status == null) return;
         // Clean, user-facing text only — no version/timing/progress numbers
-        // (those go to logcat + the /log report, not the screen).
+        // (those go to local logs, not the screen).
         status.setText(msg);
         status.setVisibility(View.VISIBLE);
     }
@@ -67,9 +69,6 @@ public class MainActivity extends Activity {
         if (pageFinished) return;
         pageFinished = true; reloadTries = 0;
         ui.removeCallbacks(watchdog);
-        // Show the load result on screen briefly (readable even without logs),
-        // then hide the overlay.
-        long loadMs = (createdAt > 0) ? (android.os.SystemClock.elapsedRealtime() - createdAt) : -1;
         // Page is up — just clear the overlay (no on-screen timing/debug text).
         hideStatus();
         // Force the WebView to recomposite its surface — some TV panels show a
@@ -80,63 +79,7 @@ public class MainActivity extends Activity {
             w.setVisibility(View.GONE);
             ui.post(new Runnable() { @Override public void run() { if (w != null) w.setVisibility(View.VISIBLE); } });
         }
-        postDeviceLog(loadMs);
-    }
-
-    /** Post a device report to the log endpoint ourselves, so a diagnostics
-     *  record reaches the repo even if the page's own JS is stale or blocked.
-     *  Fire-and-forget on a background thread; silent no-op if logging is off. */
-    private void postDeviceLog(final long loadMs) {
-        if (loggedThisLaunch) return;
-        loggedThisLaunch = true;
-        final boolean tv = isTelevision();
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    String wv = "?";
-                    try {
-                        android.content.pm.PackageInfo pi = WebView.getCurrentWebViewPackage();
-                        if (pi != null) wv = pi.packageName + " " + pi.versionName;
-                    } catch (Throwable ignored) { }
-                    String json = "{"
-                        + "\"tag\":\"android\""
-                        + ",\"ts\":\"" + jsonEsc(new java.util.Date().toString()) + "\""
-                        + ",\"device\":\"" + jsonEsc(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL) + "\""
-                        + ",\"androidSdk\":" + android.os.Build.VERSION.SDK_INT
-                        + ",\"tv\":" + tv
-                        + ",\"webview\":\"" + jsonEsc(wv) + "\""
-                        + ",\"appVersion\":\"" + jsonEsc(appVersionName()) + "\""
-                        + ",\"loadMs\":" + loadMs
-                        + ",\"paintVia\":\"" + paintVia + "\""
-                        + ",\"reloads\":" + reloadTries
-                        + ",\"starts\":" + startedCount
-                        + ",\"maxProgress\":" + maxProgress
-                        + ",\"tStarted\":" + tStarted
-                        + ",\"tFirstProgress\":" + tFirstProgress
-                        + ",\"tCommit\":" + tCommit
-                        + ",\"tFinished\":" + tFinished
-                        + "}";
-                    HttpURLConnection c = (HttpURLConnection) new URL(LOG_URL).openConnection();
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(10000);
-                    c.setRequestMethod("POST");
-                    c.setDoOutput(true);
-                    c.setRequestProperty("Content-Type", "application/json");
-                    c.getOutputStream().write(json.getBytes("UTF-8"));
-                    c.getOutputStream().close();
-                    int code = c.getResponseCode();
-                    appendLog("AuraDiag", "device log posted (http " + code + "): " + json);
-                    c.disconnect();
-                } catch (Exception e) {
-                    appendLog("AuraDiag", "device log post failed: " + e);
-                }
-            }
-        }).start();
-    }
-
-    private static String jsonEsc(String s) {
-        if (s == null) return "";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
+        Log.i("AuraDiag", "Loaded in " + since() + " ms, " + loadSummary());
     }
 
     private String appVersionName() {
@@ -263,8 +206,31 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                // Keep in-app navigation inside the WebView.
-                view.loadUrl(url);
+                return handleNavigation(url);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame()) return false;
+                return handleNavigation(request.getUrl().toString());
+            }
+
+            private boolean handleNavigation(String url) {
+                // Keep only Aura pages inside the WebView that exposes AuraShell.
+                Uri uri = Uri.parse(url);
+                if ("https".equals(uri.getScheme()) && "gnaidu05.github.io".equals(uri.getAuthority())
+                        && ("/Iptv/webstb/".equals(uri.getPath()) || "/Iptv/webstb/index.html".equals(uri.getPath()))) {
+                    return false;
+                }
+                if (url.matches("https://www[.]zee5[.]com/(movies|web-series)/details/[a-z0-9-]+/[a-z0-9-]+")
+                        || url.matches("https://www[.]sonyliv[.]com/(movies|shows)/[a-z0-9-]+")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                    } catch (ActivityNotFoundException | SecurityException e) {
+                        Toast.makeText(MainActivity.this, "Open the provider app and search for this title.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
                 return true;
             }
 
@@ -363,15 +329,7 @@ public class MainActivity extends Activity {
         // keep rotation/resize from recreating the Activity, so nothing is lost.
         web.loadUrl(appUrl());
 
-        // Guarantee a device report even if the page never paints (hangs
-        // mid-load): if nothing has reported within 6s, send a snapshot of the
-        // load state so the timeline is captured regardless of outcome.
-        ui.postDelayed(new Runnable() {
-            @Override public void run() { if (!loggedThisLaunch) postDeviceLog(-1); }
-        }, 6000);
-
-        // If it's still loading at 9s, show the timeline on screen so the state
-        // is readable even when the network log can't get through.
+        // Keep startup diagnostics local.
         ui.postDelayed(new Runnable() {
             @Override public void run() { if (!pageFinished) showStatus("Still loading…"); }
         }, 9000);
