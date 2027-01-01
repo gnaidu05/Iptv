@@ -1001,7 +1001,7 @@ function jioMsg(id,txt,ok){ var m=document.getElementById(id); if(m){m.textConte
     var b=document.getElementById('jioSend'); b.disabled=true; b.textContent='Sending…';
     (atv?atvSendOtp:jioSendOtp)(jioNum).then(function(d){ b.disabled=false; b.textContent='Send OTP';
       if(d&&d.ok){ var e=document.getElementById('jioNumEcho'); if(e)e.textContent=(atv?'+91 ':'')+ (atv?v:jioNum); jioShowStep(2); setTimeout(function(){var i=document.getElementById('jioOtp');if(i)i.focus()},100); }
-      else jioMsg('jioMsg1',(d&&d.error)||'Couldn’t send the code. Check the number and try again.'); })
+      else jioMsg('jioMsg1',((d&&d.error)||'Couldn’t send the code. Check the number and try again.')+((d&&d.sent)?(' ['+d.sent+']'):'')); })
     .catch(function(){ b.disabled=false; b.textContent='Send OTP'; jioMsg('jioMsg1','Network error — the proxy may not be deployed yet.'); });
   });
   on('jioVerifyBtn',function(){

@@ -76,10 +76,15 @@ async function atvUtkn(uid, token, method, path, query, body) {
 function atvDid(udid) { return (udid || "openstream") + ":Phone:Android:34:13164:1.124.6:openstream:Airtel Xstream"; }
 // Airtel stores the number as +91XXXXXXXXXX; accept any form and normalize.
 function atvMsisdn(raw) { let d = String(raw || "").replace(/\D/g, ""); if (d.length > 10) d = d.slice(-10); return d.length === 10 ? "+91" + d : ""; }
+function atvTraceId() {
+  // Reference format: 8-4-4-4-12 hex + "-" + epoch millis (freshness-checked).
+  var u = (crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-000000000000");
+  return u + "-" + Date.now();
+}
 function atvHeaders(utkn, did, extra) {
   return Object.assign({
     "Content-Type": "application/json", "x-atv-utkn": utkn, "x-atv-did": did,
-    "x-atv-traceid": (did.split(":")[0] || "trace"), "User-Agent": ATV_UA,
+    "x-atv-traceid": atvTraceId(), "User-Agent": ATV_UA,
   }, extra || {});
 }
 // Build the exact query string (appId first, then the given ordered pairs), URL-encoded.
@@ -362,7 +367,7 @@ export default {
         const utkn = await atvUtkn("", "", "POST", path, query, body);
         const r = await fetch(ATV_API + path + "?" + query, { method: "POST", headers: atvHeaders(utkn, atvDid(b.did)), body });
         const d = await r.json().catch(() => ({}));
-        return jjson({ ok: r.ok && d.success !== false, status: r.status, error: d.errortitle || d.message || "" });
+        return jjson({ ok: r.ok && d.success !== false, status: r.status, error: d.errortitle || d.message || "", sent: msisdn, code: d.errorcode || "" });
       } catch (e) { return jjson({ ok: false, error: "send failed" }, 502); }
     }
     // Verify the passcode → returns the Airtel sign-in tokens.
