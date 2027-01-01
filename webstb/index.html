@@ -506,7 +506,7 @@
   #hub{display:none}
   html.hub #rail,html.hub #topctl,html.hub #hero,html.hub #tabs,html.hub #gridhead,html.hub #grid{display:none}
   html.hub #main{overflow-y:auto;overflow-x:hidden;padding:0;-webkit-overflow-scrolling:touch}
-  html.hub #hub{display:block;padding-bottom:88px}
+  html.hub #hub{display:block;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 
   .hub-head{position:sticky;top:0;z-index:30;background:linear-gradient(180deg,var(--bg) 88%,rgba(5,7,14,.78));backdrop-filter:blur(8px)}
   .hub-bar{display:flex;align-items:center;gap:12px;padding:14px 18px 8px}
@@ -753,14 +753,6 @@
     <div id="hub"></div>
   </main>
 </div>
-<!-- Bottom nav for the hub home (web + phone) -->
-<nav id="hubNav">
-  <button class="hn on" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9v11h14V9"/></svg>Home</button>
-  <button class="hn" data-nav="guide"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg>TV Guide</button>
-  <button class="hn" data-nav="news"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg>News</button>
-  <button class="hn" data-nav="movies"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/></svg>Movies</button>
-  <button class="hn" data-nav="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>Search</button>
-</nav>
 
 <!-- HELP / ABOUT -->
 <div id="help">
@@ -2473,19 +2465,17 @@ function buildHub(){
       '<button class="hub-ic" id="hubHelp" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 00-2.3-1.3L13.7 2h-3.4l-.4 2.4a7 7 0 00-2.3 1.3L5.3 4.8l-2 3.4 2 1.5A7 7 0 005 12a7 7 0 00.1 1.3l-2 1.5 2 3.4 2.3-.9a7 7 0 002.3 1.3l.4 2.4h3.4l.4-2.4a7 7 0 002.3-1.3l2.3.9 2-3.4-2-1.5A7 7 0 0019 12z"/></svg></button></div>'+
       '<div class="hub-tabs" id="hubTabs"></div>'+
     '</div>'+
-    '<div class="hub-filters"><div class="hub-chips" id="hubLangChips"></div><div class="hub-chips" id="hubCatChips"></div></div>'+
+    '<div class="hub-filters"><div class="hub-chips" id="hubLangChips"></div></div>'+
     '<div id="hubHero"></div><div id="hubRows"></div>';
   renderTabs();
-  // filter chips
+  // One filter that matters for Indian TV: language. Categories are the rails
+  // themselves, so a separate category row was redundant chrome.
   function mkChip(text,val,on,cb){ var b=document.createElement('button'); b.className='hchip'+(on?' on':'');
     b.textContent=text; b.onclick=cb; return b; }
   function renderChips(){
-    var lc=document.getElementById('hubLangChips'); lc.innerHTML='';
+    var lc=document.getElementById('hubLangChips'); if(!lc)return; lc.innerHTML='';
     lc.appendChild(mkChip('All languages','ALL',hubLang==='ALL',function(){setHubFilter('lang','ALL')}));
     hubLangsPresent().forEach(function(l){ lc.appendChild(mkChip(l,l,hubLang===l,function(){setHubFilter('lang',l)})); });
-    var cc=document.getElementById('hubCatChips'); cc.innerHTML='';
-    cc.appendChild(mkChip('All categories','ALL',hubCat==='ALL',function(){setHubFilter('cat','ALL')}));
-    hubCatsPresent().forEach(function(ca){ cc.appendChild(mkChip(ca,ca,hubCat===ca,function(){setHubFilter('cat',ca)})); });
   }
   window.__hubRenderChips=renderChips; renderChips();
 
