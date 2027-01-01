@@ -508,8 +508,16 @@
   html.hub #main{overflow-y:auto;overflow-x:hidden;padding:0;-webkit-overflow-scrolling:touch}
   html.hub #hub{display:block;padding-bottom:88px}
 
-  .hub-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:14px 18px 12px;
-    background:linear-gradient(180deg,var(--bg) 70%,rgba(5,7,14,.0));backdrop-filter:blur(6px)}
+  .hub-head{position:sticky;top:0;z-index:30;background:linear-gradient(180deg,var(--bg) 88%,rgba(5,7,14,.78));backdrop-filter:blur(8px)}
+  .hub-bar{display:flex;align-items:center;gap:12px;padding:14px 18px 8px}
+  /* top navigation tabs (Vistaar-style) */
+  .hub-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 16px 11px;scrollbar-width:none}
+  .hub-tabs::-webkit-scrollbar{display:none}
+  .htab{flex:0 0 auto;display:flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:19px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--muted);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+  .htab svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+  .htab.on{color:#fff;border-color:transparent;background:var(--grad)}
+  @media (min-width:900px){.hub-bar{padding-left:32px;padding-right:32px}.hub-tabs{padding-left:32px;padding-right:32px}}
   .hub-logo{display:flex;align-items:center;gap:9px;margin-right:auto}
   .hub-logo .bloom{width:30px;height:30px}
   .hub-logo b{font-weight:900;font-size:20px;letter-spacing:.5px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -520,13 +528,13 @@
   .hub-jio.on{color:#4d7cff;border-color:rgba(77,124,255,.55);background:rgba(77,124,255,.12)}
 
   /* filter chips (language + category) */
-  .hub-filters{position:sticky;top:62px;z-index:25;background:linear-gradient(180deg,var(--bg) 78%,transparent);padding:2px 0 6px}
+  .hub-filters{padding:4px 0 6px}
   .hub-chips{display:flex;gap:8px;overflow-x:auto;padding:5px 16px;scrollbar-width:none}
   .hub-chips::-webkit-scrollbar{display:none}
   .hchip{flex:0 0 auto;height:34px;padding:0 14px;border-radius:18px;border:1px solid var(--line2);background:rgba(255,255,255,.04);
     color:var(--muted);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
   .hchip.on{color:#fff;border-color:transparent;background:var(--grad)}
-  @media (min-width:900px){.hub-filters{top:68px}.hub-chips{padding-left:32px;padding-right:32px}}
+  @media (min-width:900px){.hub-chips{padding-left:32px;padding-right:32px}}
 
   /* hero carousel */
   #hubHero{position:relative;margin:4px 16px 8px;border-radius:20px;overflow:hidden;height:210px;cursor:pointer;
@@ -2339,7 +2347,7 @@ function homeRowDefs(cap){
   return rows;
 }
 
-var hubLang='ALL', hubCat='ALL', hubFavView=false;
+var hubLang='ALL', hubCat='ALL', hubFavView=false, hubTab='home';
 function hubLangsPresent(){
   var set={}; CH.forEach(function(c){ if(!c.geo&&!c.jio&&hubPlayable(c)){var l=c.lang||'Other'; set[l]=(set[l]||0)+1;} });
   return LANG_ORDER.filter(function(l){return set[l]}).concat(Object.keys(set).filter(function(l){return LANG_ORDER.indexOf(l)<0}));
@@ -2351,13 +2359,15 @@ function hubCatsPresent(){
 function buildHub(){
   var host=document.getElementById('hub'); if(!host)return;
   host.innerHTML=''+
+    '<div class="hub-head">'+
     '<div class="hub-bar"><div class="hub-logo"><svg class="bloom"><use href="#bloom"/></svg><b>Aura</b></div>'+
-      '<button class="hub-ic hub-jio'+(jioSignedIn()?' on':'')+'" id="hubJio" title="Jio TV"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg></button>'+
       '<button class="hub-ic" id="hubSearch" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></button>'+
-      '<button class="hub-ic" id="hubFav" title="Favourites"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg></button>'+
-      '<button class="hub-ic" id="hubHelp" title="About"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg></button></div>'+
+      '<button class="hub-ic" id="hubHelp" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 00-2.3-1.3L13.7 2h-3.4l-.4 2.4a7 7 0 00-2.3 1.3L5.3 4.8l-2 3.4 2 1.5A7 7 0 005 12a7 7 0 00.1 1.3l-2 1.5 2 3.4 2.3-.9a7 7 0 002.3 1.3l.4 2.4h3.4l.4-2.4a7 7 0 002.3-1.3l2.3.9 2-3.4-2-1.5A7 7 0 0019 12z"/></svg></button></div>'+
+      '<div class="hub-tabs" id="hubTabs"></div>'+
+    '</div>'+
     '<div class="hub-filters"><div class="hub-chips" id="hubLangChips"></div><div class="hub-chips" id="hubCatChips"></div></div>'+
     '<div id="hubHero"></div><div id="hubRows"></div>';
+  renderTabs();
   // filter chips
   function mkChip(text,val,on,cb){ var b=document.createElement('button'); b.className='hchip'+(on?' on':'');
     b.textContent=text; b.onclick=cb; return b; }
@@ -2373,10 +2383,24 @@ function buildHub(){
 
   document.getElementById('hubSearch').onclick=openSearch;
   document.getElementById('hubHelp').onclick=openHelp;
-  document.getElementById('hubFav').onclick=toggleHubFavView;
-  var jb=document.getElementById('hubJio'); if(jb)jb.onclick=openJioTV;
-  syncHubFavBtn();
   renderHubRows();
+}
+// Top navigation tabs (Vistaar-style).
+var HUB_TABS=[['home','Home'],['jio','Jio TV'],['free','Free TV'],['hd','HD'],['guide','Guide'],['fav','Favourites']];
+function renderTabs(){
+  var host=document.getElementById('hubTabs'); if(!host)return; host.innerHTML='';
+  HUB_TABS.forEach(function(t){
+    var b=document.createElement('button'); b.className='htab'+((hubTab===t[0]||(t[0]==='fav'&&hubFavView))?' on':'');
+    b.textContent=t[1]; if(t[0]==='jio'&&jioSignedIn())b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>'+t[1];
+    b.onclick=function(){setHubTab(t[0])}; host.appendChild(b);
+  });
+}
+function setHubTab(tab){
+  if(tab==='guide'){ if(typeof openPGuide==='function')openPGuide(); return; }   // guide is an overlay
+  if(tab==='jio'&&!jioSignedIn()){ openJio(); return; }
+  hubTab=tab; hubFavView=(tab==='fav'); hubLang='ALL'; hubCat='ALL';
+  renderTabs(); if(window.__hubRenderChips)window.__hubRenderChips(); renderHubRows();
+  var m=document.getElementById('main'); if(m)m.scrollTo({top:0,behavior:'auto'});
 }
 function syncHubFavBtn(){var b=document.getElementById('hubFav'); if(b)b.classList.toggle('on',hubFavView);}
 function exitHubFavView(){ if(!hubFavView)return; hubFavView=false; syncHubFavBtn();
@@ -2400,9 +2424,32 @@ function hubRowsFor(){
   var normal=CH.filter(function(c){return !c.geo&&!c.jio&&hubPlayable(c)});
   function byCat(cat,pool){return (pool||normal).filter(function(c){return catOf(c)===cat}).sort(function(a,b){return a.num-b.num})}
   function byLang(l,pool){return (pool||normal).filter(function(c){return (c.lang||'Other')===l}).sort(function(a,b){return a.num-b.num})}
-  if(hubFavView){
-    var f=CH.filter(function(c){return favs.has(c.num)&&hubPlayable(c)}).sort(function(a,b){return a.num-b.num});
+  if(hubTab==='fav'||hubFavView){
+    var f=CH.filter(function(c){return favs.has(c.num)&&(hubPlayable(c)||c.jio)}).sort(function(a,b){return a.num-b.num});
     return [{title:f.length?'Your Favourites':'No favourites yet — tap the heart on any channel', items:f}];
+  }
+  // Jio TV tab: the viewer's own plan, grouped by category.
+  if(hubTab==='jio'){
+    var j=CH.filter(function(c){return c.jio}).sort(function(a,b){return a.num-b.num});
+    if(!j.length)return [{title:'Sign in to Jio to load your channels', items:[]}];
+    var jc={}, jr=[]; j.forEach(function(c){ (jc[c.group]=jc[c.group]||[]).push(c); });
+    Object.keys(jc).forEach(function(cat){ jr.push({title:cat, items:jc[cat].slice(0,40)}); });
+    return jr;
+  }
+  // Free TV tab: free channels only (no Jio), DD Free Dish first, then categories.
+  if(hubTab==='free'){
+    var fr=[];
+    if(CH.some(function(c){return c.fd})) fr.push({title:'DD Free Dish · Free-to-Air 📡', items:CH.filter(function(c){return c.fd&&hubPlayable(c)}).slice(0,40)});
+    hubCatsPresent().forEach(function(cat){ var it=byCat(cat).slice(0,40); if(it.length)fr.push({title:cat, items:it}); });
+    return fr.length?fr:[{title:'No free channels', items:[]}];
+  }
+  // HD tab: HD channels across free + (signed-in) Jio, grouped by category.
+  if(hubTab==='hd'){
+    var hd=CH.filter(function(c){return isHD(c)&&!c.geo&&(!c.jio||jioSignedIn())&&hubPlayable(c)}).sort(function(a,b){return a.num-b.num});
+    var hc={}, hr=[]; hd.forEach(function(c){ var k=catOf(c); (hc[k]=hc[k]||[]).push(c); });
+    (typeof CAT_ORDER!=='undefined'?CAT_ORDER:Object.keys(hc)).forEach(function(cat){ if(hc[cat]&&hc[cat].length)hr.push({title:cat+' · HD', items:hc[cat].slice(0,40)}); });
+    Object.keys(hc).forEach(function(cat){ if(hr.indexOf(cat)<0&&(typeof CAT_ORDER==='undefined'||CAT_ORDER.indexOf(cat)<0))hr.push({title:cat+' · HD', items:hc[cat].slice(0,40)}); });
+    return hr.length?hr:[{title:'No HD channels', items:[]}];
   }
   if(hubLang==='ALL'&&hubCat==='ALL') return homeRowDefs(20);
   var pool=normal.filter(function(c){
@@ -2430,16 +2477,18 @@ function refreshHome(){
 }
 function renderHubRows(){
   if(!document.getElementById('hubRows'))return;   // hub not built yet
+  if(typeof renderTabs==='function')renderTabs();
   hubRows=hubRowsFor();
-  var filtered=hubFavView||!(hubLang==='ALL'&&hubCat==='ALL');
-  // the filter chips are irrelevant in the favourites-only view
-  var filterBar=document.querySelector('.hub-filters'); if(filterBar)filterBar.style.display=hubFavView?'none':'';
-  // hero only in the unfiltered home view
+  var onHome=(hubTab==='home'&&!hubFavView);
+  // the language/category chips belong to the Home tab only
+  var filterBar=document.querySelector('.hub-filters'); if(filterBar)filterBar.style.display=onHome?'':'none';
+  // hero only on the unfiltered Home tab
+  var showHero=onHome&&hubLang==='ALL'&&hubCat==='ALL';
   var normal=CH.filter(function(c){return !c.geo&&!c.jio&&hubPlayable(c)});
   hubHeroList=normal.filter(function(c){return c.logo&&isHD(c)&&/Movies|Entertainment/.test(catOf(c))}).slice(0,6);
   if(hubHeroList.length<4)hubHeroList=normal.filter(function(c){return c.logo}).slice(0,6);
-  var hero=document.getElementById('hubHero'); hero.style.display=filtered?'none':'';
-  if(!filtered)buildHubHero(); else clearInterval(hubHeroT);
+  var hero=document.getElementById('hubHero'); hero.style.display=showHero?'':'none';
+  if(showHero)buildHubHero(); else clearInterval(hubHeroT);
 
   var rc=document.getElementById('hubRows'); rc.innerHTML=''; var frag=document.createDocumentFragment();
   hubRows.forEach(function(row){
@@ -2522,9 +2571,9 @@ function buildHubHero(){
 function hubScrollTo(title){
   var sec=document.querySelector('.hrow[data-title="'+title+'"]'); if(!sec)return false;
   var main=document.getElementById('main'); if(!main){sec.scrollIntoView({behavior:'smooth',block:'start'});return true;}
-  // offset for the sticky top bar + filter chips, or the row lands hidden behind them
-  var bar=document.querySelector('.hub-bar'), filt=document.querySelector('.hub-filters');
-  var off=(bar?bar.offsetHeight:0)+((filt&&getComputedStyle(filt).display!=='none')?filt.offsetHeight:0)+8;
+  // offset for the sticky header (logo bar + tabs), or the row lands behind it
+  var head=document.querySelector('.hub-head');
+  var off=(head?head.offsetHeight:60)+8;
   var top=main.scrollTop+sec.getBoundingClientRect().top-main.getBoundingClientRect().top-off;
   main.scrollTo({top:Math.max(0,top),behavior:'smooth'});
   return true;
@@ -2533,10 +2582,10 @@ function hubScrollTo(title){
 (function(){var nav=document.getElementById('hubNav'); if(!nav)return;
   nav.addEventListener('click',function(e){ var b=e.target.closest('.hn'); if(!b)return; var v=b.dataset.nav;
     nav.querySelectorAll('.hn').forEach(function(x){x.classList.toggle('on',x===b)});
-    if(v==='home'){exitHubFavView();document.getElementById('main').scrollTo({top:0,behavior:'smooth'});}
+    if(v==='home'){setHubTab('home');document.getElementById('main').scrollTo({top:0,behavior:'smooth'});}
     else if(v==='guide')openEPG();
-    else if(v==='news'){exitHubFavView();hubScrollTo('Live News');}
-    else if(v==='movies'){exitHubFavView();hubScrollTo('Trending Movies');}
+    else if(v==='news'){setHubTab('home');setTimeout(function(){hubScrollTo('Live News')},50);}
+    else if(v==='movies'){setHubTab('home');setTimeout(function(){hubScrollTo('Trending Movies')},50);}
     else if(v==='search')openSearch();
   });
 })();
