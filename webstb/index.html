@@ -2488,7 +2488,9 @@ function buildHub(){
   renderHubRows();
 }
 // Top navigation tabs (Vistaar-style).
-var HUB_TABS=[['home','Home'],['jio','Jio TV'],['atv','Airtel'],['free','Free TV'],['guide','Guide']];
+// Airtel is parked (its OTP-send endpoint changed and can't be reached in-house);
+// the provider code stays dormant but its tab is hidden so it's not a dead end.
+var HUB_TABS=[['home','Home'],['jio','Jio TV'],['free','Free TV'],['guide','Guide']];
 function renderTabs(){
   var host=document.getElementById('hubTabs'); if(!host)return; host.innerHTML='';
   HUB_TABS.forEach(function(t){
