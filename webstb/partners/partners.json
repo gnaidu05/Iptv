@@ -1,0 +1,422 @@
+[
+  {
+    "name": "Netflix",
+    "url": "https://www.netflix.com/in/",
+    "titles": [
+      {
+        "name": "Maharaja",
+        "url": "https://www.netflix.com/in/title/81690671",
+        "lang": "Tamil",
+        "year": 2024,
+        "id": "tt26548265",
+        "cast": [
+          "Vijay Sethupathi",
+          "Anurag Kashyap",
+          "Mamta Mohandas"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Laapataa Ladies",
+        "url": "https://www.netflix.com/in/title/81760391",
+        "lang": "Hindi",
+        "year": 2023,
+        "id": "tt21626284",
+        "cast": [
+          "Nitanshi Goel",
+          "Pratibha Ranta",
+          "Sparsh Shrivastava"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Meiyazhagan",
+        "url": "https://www.netflix.com/in/title/81713677",
+        "lang": "Tamil",
+        "year": 2024,
+        "id": "tt26758372",
+        "cast": [
+          "Karthi",
+          "Arvind Swamy",
+          "Sri Divya"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "The Railway Men",
+        "url": "https://www.netflix.com/in/title/81711003",
+        "lang": "Hindi",
+        "year": 2023,
+        "id": "tt16296870",
+        "cast": [
+          "R. Madhavan",
+          "Kay Kay Menon",
+          "Divyenndu",
+          "Babil Khan"
+        ],
+        "type": "Series"
+      },
+      {
+        "name": "RRR",
+        "url": "https://www.netflix.com/in/title/81476453",
+        "lang": "Hindi",
+        "year": 2022,
+        "id": "tt8178634",
+        "cast": [
+          "N. T. Rama Rao Jr.",
+          "Ram Charan",
+          "Alia Bhatt"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Delhi Crime",
+        "url": "https://www.netflix.com/in/title/81076756",
+        "lang": "Hindi",
+        "year": 2019,
+        "id": "tt9398466",
+        "cast": [
+          "Shefali Shah",
+          "Rasika Dugal",
+          "Rajesh Tailang"
+        ],
+        "type": "Series"
+      }
+    ]
+  },
+  {
+    "name": "Prime Video",
+    "url": "https://www.primevideo.com/",
+    "titles": [
+      {
+        "name": "Panchayat",
+        "url": "https://www.primevideo.com/detail/0KAFPP1MAADAFUOA6I2WR5D4TM",
+        "lang": "Hindi",
+        "year": 2020,
+        "id": "tt12004706",
+        "cast": [
+          "Jitendra Kumar",
+          "Neena Gupta",
+          "Raghubir Yadav"
+        ],
+        "type": "Series"
+      },
+      {
+        "name": "Jai Bhim",
+        "url": "https://www.primevideo.com/detail/0U2K913JJHBL67WJICAYE0KC2J",
+        "lang": "Tamil",
+        "year": 2021,
+        "id": "tt15097216",
+        "cast": [
+          "Suriya",
+          "Lijomol Jose",
+          "Manikandan"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "The Family Man",
+        "url": "https://www.primevideo.com/detail/0RV81WUUHUNK1H2SSUO4FFF6T5",
+        "lang": "Hindi",
+        "year": 2019,
+        "id": "tt9544034",
+        "cast": [
+          "Manoj Bajpayee",
+          "Priyamani",
+          "Sharib Hashmi"
+        ],
+        "type": "Series"
+      },
+      {
+        "name": "Farzi",
+        "url": "https://www.primevideo.com/detail/0HDHQAUF5LPWOJRCO025LFJSJI",
+        "lang": "Hindi",
+        "year": 2023,
+        "id": "tt15477488",
+        "cast": [
+          "Shahid Kapoor",
+          "Vijay Sethupathi",
+          "Raashii Khanna"
+        ],
+        "type": "Series"
+      },
+      {
+        "name": "Soorarai Pottru",
+        "url": "https://www.primevideo.com/detail/0RIGXSH2D86B5V2RNHQOZVRGAD",
+        "lang": "Tamil",
+        "year": 2020,
+        "id": "tt10189514",
+        "cast": [
+          "Suriya",
+          "Aparna Balamurali",
+          "Paresh Rawal"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Paatal Lok",
+        "url": "https://www.primevideo.com/detail/0KTTV7ZE1BITQI1I7HKJD3HWZH",
+        "lang": "Hindi",
+        "year": 2020,
+        "id": "tt9680440",
+        "cast": [
+          "Jaideep Ahlawat",
+          "Neeraj Kabi",
+          "Gul Panag"
+        ],
+        "type": "Series"
+      }
+    ]
+  },
+  {
+    "name": "JioHotstar",
+    "url": "https://www.hotstar.com/in",
+    "titles": [
+      {
+        "name": "Vikram",
+        "url": "https://www.hotstar.com/in/movies/vikram/1260106598",
+        "lang": "Tamil",
+        "year": 2022,
+        "id": "tt9179430",
+        "cast": [
+          "Kamal Haasan",
+          "Vijay Sethupathi",
+          "Fahadh Faasil"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "12th Fail",
+        "url": "https://www.hotstar.com/in/movies/12th-fail/1260161273",
+        "lang": "Hindi",
+        "year": 2023,
+        "id": "tt23849204",
+        "cast": [
+          "Vikrant Massey",
+          "Medha Shankr",
+          "Anant V Joshi"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Premalu",
+        "url": "https://www.hotstar.com/in/movies/premalu/1271295279",
+        "lang": "Malayalam",
+        "year": 2024,
+        "id": "tt28288786",
+        "cast": [
+          "Naslen",
+          "Mamitha Baiju",
+          "Sangeeth Prathap"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "M.S. Dhoni: The Untold Story",
+        "url": "https://www.hotstar.com/in/movies/ms-dhoni-the-untold-story/1770003314",
+        "lang": "Hindi",
+        "year": 2016,
+        "id": "tt4169250",
+        "cast": [
+          "Sushant Singh Rajput",
+          "Kiara Advani",
+          "Disha Patani"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Good Night",
+        "url": "https://www.hotstar.com/in/movies/good-night/1260144122",
+        "lang": "Tamil",
+        "year": 2023,
+        "id": "tt26691319",
+        "cast": [
+          "Manikandan",
+          "Meetha Raghunath",
+          "Ramesh Thilak"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Munjya",
+        "url": "https://www.hotstar.com/in/movies/munjya/1271326340",
+        "lang": "Hindi",
+        "year": 2024,
+        "id": "tt27995594",
+        "cast": [
+          "Sharvari",
+          "Abhay Verma",
+          "Mona Singh"
+        ],
+        "type": "Movie"
+      }
+    ]
+  },
+  {
+    "name": "Sun NXT",
+    "url": "https://www.sunnxt.com/",
+    "titles": [
+      {
+        "name": "Jailer",
+        "url": "https://www.sunnxt.com/tamil-movie-jailer-2023/detail/172190",
+        "lang": "Tamil",
+        "year": 2023,
+        "id": "tt11663228",
+        "cast": [
+          "Rajinikanth",
+          "Vinayakan",
+          "Ramya Krishnan"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Thiruchitrambalam",
+        "url": "https://www.sunnxt.com/tamil-movie-thiruchitrambalam-2022/detail/78501",
+        "lang": "Tamil",
+        "year": 2022,
+        "id": "tt11772746",
+        "cast": [
+          "Dhanush",
+          "Nithya Menen",
+          "Raashii Khanna"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Annaatthe",
+        "url": "https://www.sunnxt.com/tamil-movie-annaatthe-2021/detail/151986",
+        "lang": "Tamil",
+        "year": 2021,
+        "id": "tt11253090",
+        "cast": [
+          "Rajinikanth",
+          "Keerthy Suresh",
+          "Nayanthara"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "VIP 2",
+        "url": "https://www.sunnxt.com/tamil-movie-vip-2-2017/detail/80130",
+        "lang": "Tamil",
+        "year": 2017,
+        "id": "tt7019812",
+        "cast": [
+          "Dhanush",
+          "Kajol",
+          "Amala Paul"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Thangamagan",
+        "url": "https://www.sunnxt.com/tamil-movie-thangamagan-2015/detail/7274",
+        "lang": "Tamil",
+        "year": 2015,
+        "id": "tt5124096",
+        "cast": [
+          "Dhanush",
+          "Samantha Ruth Prabhu",
+          "Amy Jackson"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Sarkar",
+        "url": "https://www.sunnxt.com/telugu-movie-sarkar-telugu-2018/detail/80135",
+        "lang": "Telugu",
+        "year": 2018,
+        "id": "tt7715202",
+        "cast": [
+          "Vijay",
+          "Keerthy Suresh",
+          "Varalaxmi Sarathkumar"
+        ],
+        "type": "Movie"
+      }
+    ]
+  },
+  {
+    "name": "Aha",
+    "url": "https://www.aha.video/",
+    "titles": [
+      {
+        "name": "DJ Tillu",
+        "url": "https://www.aha.video/movie/dj-tillu",
+        "lang": "Telugu",
+        "year": 2022,
+        "id": "tt13245502",
+        "cast": [
+          "Siddu Jonnalagadda",
+          "Neha Shetty",
+          "Prince Cecil"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Colour Photo",
+        "url": "https://www.aha.video/movies/colour-photo",
+        "lang": "Telugu",
+        "year": 2020,
+        "id": "tt13097434",
+        "cast": [
+          "Suhas",
+          "Chandini Chowdary",
+          "Sunil"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Love Story",
+        "url": "https://www.aha.video/movies/love-story",
+        "lang": "Telugu",
+        "year": 2021,
+        "id": "tt11384004",
+        "cast": [
+          "Naga Chaitanya",
+          "Sai Pallavi"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Baby",
+        "url": "https://www.aha.video/movie/baby",
+        "lang": "Telugu",
+        "year": 2023,
+        "id": "tt16118524",
+        "cast": [
+          "Anand Deverakonda",
+          "Vaishnavi Chaitanya",
+          "Viraj Ashwin"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Samajavaragamana",
+        "url": "https://www.aha.video/movie/samajavaragamana",
+        "lang": "Telugu",
+        "year": 2023,
+        "id": "tt26699538",
+        "cast": [
+          "Sree Vishnu",
+          "Reba Monica John",
+          "Naresh"
+        ],
+        "type": "Movie"
+      },
+      {
+        "name": "Krack",
+        "url": "https://www.aha.video/movies/krack",
+        "lang": "Telugu",
+        "year": 2021,
+        "id": "tt8302382",
+        "cast": [
+          "Ravi Teja",
+          "Shruti Haasan",
+          "Varalaxmi Sarathkumar"
+        ],
+        "type": "Movie"
+      }
+    ]
+  }
+]

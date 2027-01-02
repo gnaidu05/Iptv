@@ -1,6 +1,7 @@
 """Refresh public film listings and credits. No login, playback URLs or API keys."""
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from http.client import HTTPException
 import json
 from pathlib import Path
 import re
@@ -28,20 +29,20 @@ def get(url, *, html=False):
                 return None
             body = response.read(5000000).decode('utf-8', 'replace')
             return body if html else json.loads(body)
-    except (OSError, ValueError):
+    except (OSError, ValueError, HTTPException):
         return None
 
 def normal(value):
     return ''.join(ch for ch in unicodedata.normalize('NFKD', value.lower()) if ch.isalnum())
 
 def image(url):
-    if isinstance(url, str) and re.fullmatch(r'https://(?:images[.]metahub[.]space|m[.]media-amazon[.]com|image[.]tmdb[.]org|img[.]airtel[.]tv)/[^\s"<>]+', url):
+    if isinstance(url, str) and re.fullmatch(r'https://(?:images[.]metahub[.]space|m[.]media-amazon[.]com|image[.]tmdb[.]org|(?:img|image)[.]airtel[.]tv|(?:xstreamcp-assets-msp|ultra-assets|nammaflix-assets)[.]streamready[.]in)/[^\s"<>]+', url):
         return url
 
 class Listing(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links, self.page = {}, {}
+        self.links, self.page, self.text = {}, {}, []
         self.current = None
 
     def handle_starttag(self, tag, attrs):
@@ -57,6 +58,8 @@ class Listing(HTMLParser):
             self.page[attrs.get('property') or attrs.get('name')] = attrs.get('content') or ''
 
     def handle_data(self, text):
+        if 0 < len(text) < 4000:
+            self.text.append(text)
         if self.current and not self.links[self.current] and text.strip():
             self.links[self.current] = text.strip()
 
@@ -84,13 +87,28 @@ def listing(language):
 def details(entry):
     # Never transfer an old film's credits to a remake with a similar title.
     entry = dict(entry)
-    if not entry.get('id'):
+    year = None
+    if entry.get('url') and (not entry.get('id') or not entry.get('cast') or not entry.get('art')):
         doc = Listing()
         doc.feed(get(entry['url'], html=True) or '')
         title = doc.page.get('og:title','')
         year = re.search(r'\b(19\d\d|20\d\d)\b', title[len(entry['name']):])
-        if image(doc.page.get('og:image')):
-            entry['poster'] = doc.page['og:image']
+        art = doc.page.get('og:image','')
+        if art.startswith('//'):
+            art='https:'+art
+        if image(art):
+            entry['art'] = art
+        elif art:
+            print("Unrecognised poster host:", urlsplit(art).hostname)
+        # Public film page lists the billed actors, including dubbed titles.
+        text = re.sub(r'\s+', ' ', ''.join(doc.text))
+        credits = re.search(r'(?:remarkable cast, including |[Tt]he film features )(.{3,350}?)(?:, [^,]{1,90} showcases|,? delivering |,? who deliver )', text)
+        if credits and not entry.get('cast'):
+            names = re.split(r',\s*| and ', credits[1])
+            entry['cast'] = [name.strip() for name in names if re.fullmatch(r"[\w .’'-]{2,50}",name)][:5]
+    if entry.get('cast'):
+        entry['cast'] = [name for name in entry['cast'] if name.lower() not in ('others','and others')]
+    if not entry.get('id'):
         if not year:
             return entry
         entry['year'] = int(year[0])
@@ -108,6 +126,13 @@ def details(entry):
     meta = data.get('meta') or {}
     if meta.get('id') != ident:
         meta = {}
+    if not meta.get('imdbRating') or not meta.get('cast'):
+        extra = get(f'https://cinemeta-live.strem.io/meta/{kind}/{ident}.json') or {}
+        extra = extra.get('meta') or {}
+        if extra.get('id') == ident:
+            for field in ('imdbRating','poster','cast','trailers'):
+                if not meta.get(field) and extra.get(field):
+                    meta[field] = extra[field]
     rating = meta.get('imdbRating')
     cast = meta.get('cast') or []
     poster = image(meta.get('poster'))
@@ -118,7 +143,7 @@ def details(entry):
             cast = cast or [p.get('displayName') for p in title.get('stars',[])]
             poster = image((title.get('primaryImage') or {}).get('url')) or poster
     if poster:
-        entry['poster'] = poster
+        entry['poster'] = poster.replace('metahub.space/poster/small/', 'metahub.space/poster/medium/')
     entry.setdefault('poster', f'https://images.metahub.space/poster/medium/{ident}/img')
     if isinstance(cast,list) and not entry.get('cast'):
         entry['cast'] = [s for s in cast if isinstance(s,str) and 0 < len(s) < 80][:5]
@@ -126,7 +151,7 @@ def details(entry):
         entry['rating'] = round(float(rating),1)
     if not entry.get('trailer'):
         for clip in meta.get('trailers') or []:
-            if isinstance(clip,dict) and str(clip.get('type','Trailer')).lower()=='trailer' and re.fullmatch(r'[a-zA-Z0-9_-]{11}',str(clip.get('source',''))):
+            if isinstance(clip,dict) and str(clip.get('type','')).lower()=='trailer' and re.fullmatch(r'[a-zA-Z0-9_-]{11}',str(clip.get('source',''))):
                 entry['trailer'] = clip['source']
                 break
     return entry
@@ -141,8 +166,23 @@ def main():
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     records = {m['id']:m for m in old.get('titles', [])}
     seeds = [{**records.get(s['id'],{}), **s} for s in SEEDS]
+    # Keep partner URLs separate. Only enrich curated titles by exact IMDb ID.
+    groups = json.loads((ROOT / 'webstb/partners/partners.json').read_text())
+    known = {m['id'] for m in seeds}
+    for group in groups:
+        for title in group['titles']:
+            ident = title['id']
+            if ident not in known and ID.fullmatch(ident):
+                seed = {k:title[k] for k in ('name','year','id','cast','type')}
+                seeds.append({**records.get(ident,{}), **seed})
+                known.add(ident)
     prior = {m['url']:m for m in old.get('movies', [])}
-    seen = set(re.findall(r'url:"([^"]+)"', (ROOT / 'webstb/ott.js').read_text()))
+    curated = (ROOT / 'webstb/ott.js').read_text()
+    seen = set(re.findall(r'url:"([^"]+)"', curated))
+    links = dict(re.findall(r'[{]name:"([^"]+)",[^}]*?url:"(https://www[.]airtelxstream[.]in/(?:movies|tv-shows)/[a-z0-9-]+/[a-zA-Z0-9_-]+)"', curated))
+    for seed in seeds:
+        if seed['name'] in links:
+            seed['url'] = links[seed['name']]
     entries = []
     with ThreadPoolExecutor(max_workers=3) as pool:
         for language, found in zip(LANGS, pool.map(listing, LANGS)):
@@ -159,8 +199,14 @@ def main():
             entries.extend(chosen)
         titles = list(pool.map(update, seeds))
         movies = list(pool.map(update, entries))
+    for seed in titles:
+        seed.pop('url', None)
+    # When a source has no poster, prefer a title that has one before it.
+    movies.sort(key=lambda entry: -sum(bool(entry.get(k)) for k in ('poster','art','cast','rating','trailer')))
+    print('Posters:', sum(bool(x.get('poster') or x.get('art')) for x in titles+movies),
+          '• Cast:', sum(bool(x.get('cast')) for x in titles+movies))
     output = dict(titles=titles, movies=movies)
-    if old and not movies and old.get('movies'):
+    if old.get('movies') and len(movies)<len(old['movies'])*0.7:
         raise RuntimeError('Empty refresh, keeping previous listings')
     if output != old:
         OUT.write_text(json.dumps(output, ensure_ascii=False, indent=2) + '\n')

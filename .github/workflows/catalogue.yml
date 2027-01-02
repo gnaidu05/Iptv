@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/build_catalogue.py', 'scripts/movie_seeds.json', '.github/workflows/catalogue.yml']
+    paths: ['scripts/build_catalogue.py', 'scripts/movie_seeds.json', 'scripts/watchmode.py', '.github/workflows/catalogue.yml']
 permissions:
   contents: write
   pages: write
@@ -27,7 +27,6 @@ jobs:
           python-version: '3.12'
       - run: python scripts/build_catalogue.py
       - name: Save changed catalogue
-        id: save
         run: |
           git add webstb/catalogue.json
           if git diff --cached --quiet; then exit 0; fi
@@ -36,12 +35,15 @@ jobs:
           git commit -m 'Refresh movie listings and credits'
           git pull --rebase origin main
           git push origin HEAD:main
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Add Watchmode data to the site only
+        env:
+          WATCHMODE_API_KEY: ${{ secrets.WATCHMODE_API_KEY }}
+        run: python scripts/watchmode.py --refresh
       - uses: actions/configure-pages@v5
-        if: steps.save.outputs.changed == 'true'
       - uses: actions/upload-pages-artifact@v3
-        if: steps.save.outputs.changed == 'true'
         with:
+          name: catalogue-pages-${{ github.run_attempt }}
           path: .
       - uses: actions/deploy-pages@v4
-        if: steps.save.outputs.changed == 'true'
+        with:
+          artifact_name: catalogue-pages-${{ github.run_attempt }}

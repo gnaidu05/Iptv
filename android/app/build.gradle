@@ -5,6 +5,7 @@ plugins {
 android {
     namespace 'tv.aura.app'
     compileSdk 34
+    sourceSets.main.assets.srcDir("../../webstb/partners")
 
     defaultConfig {
         applicationId "tv.aura.app"
@@ -13,8 +14,8 @@ android {
         // essentially every Android phone and TV still in use.
         minSdk 21
         targetSdk 34
-        versionCode 16
-        versionName "2.5"
+        versionCode 18
+        versionName "2.7"
     }
 
     signingConfigs {
@@ -45,4 +46,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'androidx.webkit:webkit:1.10.0'
 }
