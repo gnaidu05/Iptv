@@ -524,6 +524,11 @@
   html.tv .hint-phone,html:not(.tv) .hint-tv{display:none}
   #tvbar{gap:6px;background:var(--bg);padding:14px 4vw}
   #tvbar .tvbtn{background:none;border:1px solid transparent;border-radius:10px;padding:0 14px;font-size:clamp(14px,1.5vw,20px);color:#c5bdcf;cursor:pointer}
+  #tvbar .tvbtn{white-space:nowrap}
+  #tvJioLogin:not([hidden]){width:100%;padding:14px;margin:0 0 14px;background:#ffffff08;border:1px solid #ffffff1a;border-radius:14px;color:#fff;font:600 15px system-ui;cursor:pointer;text-align:left}
+  html.tv .jio-card{max-height:94vh;overflow:auto}
+  @media(max-width:1000px){html.tv #tvclock{display:none}#tvbar{padding-inline:2vw;gap:3px}#tvbar .tvbtn{padding:0 7px}}
+  @media(max-width:700px){#tvbar{flex-wrap:wrap;justify-content:center}#tvbar .tvbtn{height:38px}#tvbar .brand{display:none}}
   #tvbar .tvbtn.kbf{background:#fff;color:#19151d;box-shadow:none}
   #tvbar .tvbtn.on:not(.kbf){color:#ffadbd}
   html.tv #tvclock{font-size:16px;margin-left:10px}
@@ -797,6 +802,7 @@
     <p class="hint-phone">Save a channel with the heart. Find it again in Favourites.</p>
     <p class="hint-tv">Use the arrows to browse and OK to play. During playback, press OK to select the heart, then OK to save. Press Back to return.</p>
     <button id="personalLaunch" hidden>For you &amp; sync <span aria-hidden="true">›</span></button>
+    <button type="button" id="tvJioLogin" hidden>Sign in to JioTV</button>
     <div class="help-row"><button id="resetCodec">Show hidden channels (<span id="codecDeadN">0</span>)</button></div>
     <details class="advanced"><summary>Advanced settings</summary>
       <label for="proxyInput">Channel proxy URL</label>
@@ -2002,7 +2008,13 @@ document.addEventListener('keydown',function(e){
 function openHelp(){document.querySelector('#help details').open=false;var pi=document.getElementById('proxyInput');if(pi)pi.value=PROXY||'';
   var n=document.getElementById('codecDeadN'); if(n)n.textContent=String(codecDead.size);
   document.getElementById('help').classList.add('show');
-  if(TV&&window.personal)document.getElementById('personalLaunch').focus()}
+  if(TV){
+    var login=document.getElementById('tvJioLogin');
+    login.hidden=false;
+    login.textContent=jioSignedIn()?'Sign in to JioTV again':'Sign in to JioTV';
+    login.onclick=function(){closeHelp();openJio()};
+    (window.personal?document.getElementById('personalLaunch'):login).focus();
+  }}
 function closeHelp(){document.getElementById('help').classList.remove('show');setNav('live')}
 document.getElementById('helpClose').onclick=closeHelp;
 (function(){var rb=document.getElementById('resetCodec'); if(!rb)return;
@@ -2167,9 +2179,9 @@ function buildTVHome(){
   tvRow=Math.max(0,Math.min(tvRow,tvRows.length-1));
   host.innerHTML='<div id="tvbar"><span class="brand">Aura</span>'+
     '<button class="tvbtn" data-act="browse">'+(tvBrowse?'Home':'Live TV')+'</button>'+
-    '<button class="tvbtn'+(tvJio?' on':'')+'" data-act="jio">'+(jioSignedIn()?'JioTV':'Sign in · Jio')+'</button>'+
+    '<button class="tvbtn'+(tvJio?' on':'')+'" data-act="jio">'+(jioSignedIn()?'JioTV':'JioTV sign in')+'</button>'+
     '<button class="tvbtn" data-act="ott">'+(tvOtt?'Home':'OTT')+'</button>'+
-    (tvOtt&&window.films&&films.accounts&&partners.names().length?'<button class="tvbtn" data-act="accounts">Sign in</button>':'')+
+    (tvOtt&&window.films&&films.accounts&&partners.names().length?'<button class="tvbtn" data-act="accounts">OTT sign in</button>':'')+
     '<button class="tvbtn" data-act="search">Search</button>'+
     '<button class="tvbtn'+(tvFavView?' on':'')+'" data-act="favs">Favourites</button>'+
     '<button class="tvbtn" data-act="settings">Settings</button>'+
@@ -2258,7 +2270,19 @@ function focusEmptyFavourites(){
 }
 function tvBarBtns(){return [].slice.call(document.querySelectorAll('#tvbar .tvbtn'))}
 function refreshTVHome(){
+  // Async catalogue and profile updates must not move a remote user off the menu.
+  var selected=tvZone==='bar'&&tvBarBtns()[tvBarIdx];
+  var action=selected&&selected.dataset.act;
   var want=currentNum; buildTVHome();
+  if(action){
+    var buttons=tvBarBtns(),index=buttons.findIndex(function(b){return b.dataset.act===action});
+    if(index>=0){
+      tvZone='bar';tvBarIdx=index;
+      buttons[index].classList.add('kbf');
+      document.getElementById('main').scrollTop=0;
+      return;
+    }
+  }
   for(var r=0;r<tvRows.length;r++){var it=tvRows[r].items;
     for(var i=0;i<it.length;i++){ if(it[i].num===want){ tvRow=r; tvCols[r]=i; } } }
   tvFocus(tvRow, tvCols[tvRow]||0);
