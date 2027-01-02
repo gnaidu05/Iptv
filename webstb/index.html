@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Aura — Live TV</title>
+<title>Aura · Live TV, Movies &amp; Shows</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0a0910">
 <meta name="mobile-web-app-capable" content="yes">
@@ -664,6 +664,7 @@
 </style>
 <link rel="stylesheet" href="films.css?v=31">
 <link rel="stylesheet" href="personal.css?v=5">
+<link rel="stylesheet" href="cinema.css?v=6">
 </head>
 <body>
 <!-- Aura "morning bloom" logo (reusable symbol) -->
@@ -915,6 +916,7 @@
 <script src="films.js?v=32"></script>
 <script src="device.js?v=5"></script>
 <script src="personal.js?v=5"></script>
+<script src="cinema.js?v=6"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -1108,6 +1110,7 @@ function ottTile(m){
   var art=document.createElement('span'); art.className='htile-art ott-art';
   art.dataset.theme=m.provider===XSTREAM?(m.type==='Live TV'?'live':'airtel'):m.provider==='ZEE5'?'zee':'sony';
   art.textContent=m.name;link.appendChild(art);
+  if(window.cinema&&m.type!=='Live TV')cinema.cover(art,m);
   if(m.type!=='Live TV'&&window.films)films.decorate(d,link,art,m);
   else if((TV&&tvFavView)||(!TV&&hubFavView)){
     var label=document.createElement('span');label.className='htile-nm';label.textContent=m.provider;link.appendChild(label);
@@ -2177,15 +2180,18 @@ function buildTVHome(){
   }
   tvCols=tvRows.map(function(){return 0});
   tvRow=Math.max(0,Math.min(tvRow,tvRows.length-1));
-  host.innerHTML='<div id="tvbar"><span class="brand">Aura</span>'+
+  var onHome=!tvBrowse&&!tvJio&&!tvOtt&&!tvFavView;
+  host.classList.toggle('home-view',onHome);
+  host.innerHTML='<div id="tvbar"><span class="brand"><svg class="bloom"><use href="#bloom"/></svg>Aura</span>'+
     '<button class="tvbtn" data-act="browse">'+(tvBrowse?'Home':'Live TV')+'</button>'+
     '<button class="tvbtn'+(tvJio?' on':'')+'" data-act="jio">'+(jioSignedIn()?'JioTV':'JioTV sign in')+'</button>'+
-    '<button class="tvbtn" data-act="ott">'+(tvOtt?'Home':'OTT')+'</button>'+
+    '<button class="tvbtn" data-act="ott">'+(tvOtt?'Home':'Movies &amp; Shows')+'</button>'+
     (tvOtt&&window.films&&films.accounts&&partners.names().length?'<button class="tvbtn" data-act="accounts">OTT sign in</button>':'')+
     '<button class="tvbtn" data-act="search">Search</button>'+
-    '<button class="tvbtn'+(tvFavView?' on':'')+'" data-act="favs">Favourites</button>'+
+    '<button class="tvbtn'+(tvFavView?' on':'')+'" data-act="favs">My List</button>'+
     '<button class="tvbtn" data-act="settings">Settings</button>'+
-    '<span id="tvclock"></span></div><div id="tvrows"></div>';
+    '<span id="tvclock"></span></div><div id="tvFeature" hidden></div><div id="tvrows"></div>';
+  var spotlight=onHome&&window.cinema&&cinema.render(document.getElementById('tvFeature'));
   var rc=document.getElementById('tvrows'), frag=document.createDocumentFragment();
   tvRows.forEach(function(row,r){
     var sec=document.createElement('div'); sec.className='hrow'+(row.circ?' circ':''); sec.dataset.r=r;
@@ -2199,6 +2205,7 @@ function buildTVHome(){
   ensureTVRow(0); ensureTVRow(1);
   tvFocus(tvRow, tvCols[tvRow]||0);
   focusEmptyFavourites();
+  if(spotlight)cinema.focus();
 }
 function tvLogo(c){ return c.logo
   ? '<img data-src="'+esc(c.logo)+'" data-ph="'+esc(initials(c))+'" decoding="async" onerror="tvImgErr(this)">'
@@ -2241,6 +2248,7 @@ function tvRevealImages(r,upto){ var row=tvRows[r]; if(!row||!row.built)return; 
 function tvTileAt(r,i){var row=tvRows[r];return row&&row.track?row.track.children[i]:null}
 function tvFocus(r,i){
   if(!tvRows.length||!tvRows[0].items.length)return;
+  document.getElementById('tvFeature').classList.remove('active');
   r=Math.max(0,Math.min(tvRows.length-1,r)); ensureTVRow(r); ensureTVRow(r+1); ensureTVRow(r+2);
   i=Math.max(0,Math.min(tvRows[r].items.length-1,i));
   tvRow=r; tvCols[r]=i; tvZone='rails';
@@ -2271,10 +2279,14 @@ function focusEmptyFavourites(){
 function tvBarBtns(){return [].slice.call(document.querySelectorAll('#tvbar .tvbtn'))}
 function refreshTVHome(){
   // Async catalogue and profile updates must not move a remote user off the menu.
+  var inFeature=tvZone==='feature';
   var selected=tvZone==='bar'&&tvBarBtns()[tvBarIdx];
   var action=selected&&selected.dataset.act;
+  var oldRow=tvRows[tvRow],oldCol=tvCols[tvRow]||0,oldItem=oldRow&&oldRow.items[oldCol];
   var want=currentNum; buildTVHome();
+  if(inFeature&&window.cinema&&cinema.focus())return;
   if(action){
+    document.getElementById('tvFeature').classList.remove('active');
     var buttons=tvBarBtns(),index=buttons.findIndex(function(b){return b.dataset.act===action});
     if(index>=0){
       tvZone='bar';tvBarIdx=index;
@@ -2283,12 +2295,24 @@ function refreshTVHome(){
       return;
     }
   }
-  for(var r=0;r<tvRows.length;r++){var it=tvRows[r].items;
-    for(var i=0;i<it.length;i++){ if(it[i].num===want){ tvRow=r; tvCols[r]=i; } } }
+  // Keep an OTT tile selected when asynchronous data changes the rows.
+  var oldIndex=oldRow?tvRows.findIndex(function(row){return row.title===oldRow.title}):-1;
+  if(oldIndex>=0&&oldItem){
+    var same=tvRows[oldIndex].items.findIndex(function(item){
+      return oldRow.ott?item.url===oldItem.url:item===oldItem||item.num!=null&&item.num===oldItem.num;
+    });
+    tvRow=oldIndex;tvCols[tvRow]=same>=0?same:oldCol;
+  }else{
+    for(var r=0;r<tvRows.length;r++){
+      var at=tvRows[r].items.findIndex(function(c){return c.num===want});
+      if(at>=0){tvRow=r;tvCols[r]=at;break}
+    }
+  }
   tvFocus(tvRow, tvCols[tvRow]||0);
 }
 function homeNavTV(e){
   var k=e.key;
+  if(window.cinema&&cinema.key(k)){e.preventDefault();return true}
   if(tvZone==='bar'){
     var b=tvBarBtns();
     if((k==='Escape'||k==='Backspace')&&tvFavView){toggleTVFavView();e.preventDefault();return true}
@@ -2457,6 +2481,8 @@ window.auraBack=function(){
     if(poweredOn&&!TV&&(hubTab!=='home'||hubFavView)){setHubTab('home');return true}
     if(poweredOn&&TV){
       if(tvFavView||tvBrowse||tvOtt||tvJio){tvOtt=false;tvFavView=false;tvBrowse=false;tvJio=false;tvRow=0;buildTVHome();return true}
+      if(tvZone==='feature')return false;
+      if(tvZone==='bar'&&window.cinema&&cinema.focus())return true;
       if(tvZone!=='rails'){ tvZone='rails'; tvFocus(tvRow,tvCols[tvRow]||0); return true; }
       return false;
     }
@@ -2543,18 +2569,20 @@ function featuredChannel(){
 }
 function homeRowDefs(cap){
   var all=freeChannels().filter(function(c){return !c.geo});
-  var rows=[], featured=TV?null:featuredChannel();
+  var rows=[], featured=TV||document.querySelector('#hubHero .spotlight')?null:featuredChannel();
   function add(name,items,cat){
     var list=items.filter(function(c){return c&&c!==featured}).slice(0,cap);
     if(list.length)rows.push({title:name,items:list,cat:cat});
   }
   add('Recently watched',watchHist.map(byNum).filter(function(c){return c&&(c.jio||hubPlayable(c))}));
-  if(TV)add('Favourites',savedChannels());
+  var recent=new Set(watchHist);
+  add('Favourite channels',savedChannels().filter(function(c){return !recent.has(c.num)}));
   if(window.personal){
     var picks=personal.picks();
     if(picks.films&&picks.films.length)rows.push({title:'For you',items:picks.films,ott:true,personal:true});
     if(picks.channels&&picks.channels.length)add('Channels for you',picks.channels);
   }
+  if(window.cinema)cinema.shelves(rows,cap);
   if(JIO_CH.length)add('JioTV',JIO_CH,'jio');
   if(ATV_CH.length)add('Airtel',ATV_CH,'Airtel');
   [['News','Live news'],['Movies','Movie channels'],['Sports','Sports'],['Entertainment','Entertainment']].forEach(function(pair){
@@ -2577,10 +2605,11 @@ function tvDirectory(){
 }
 function buildHub(){
   var host=document.getElementById('hub'); if(!host)return;
+  var scroll=document.getElementById('main');
+  scroll.addEventListener('scroll',function(){host.classList.toggle('past-top',scroll.scrollTop>18)},{passive:true});
   host.innerHTML=''+
     '<div class="hub-head">'+
     '<div class="hub-bar"><div class="hub-logo"><svg class="bloom"><use href="#bloom"/></svg><b>Aura</b></div>'+
-      '<button class="hub-ic" id="hubFav" aria-label="Favourites" title="Favourites"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg></button>'+
       '<button class="hub-ic" id="hubSearch" aria-label="Search" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></button>'+
       '<button class="hub-ic" id="hubHelp" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 00-2.3-1.3L13.7 2h-3.4l-.4 2.4a7 7 0 00-2.3 1.3L5.3 4.8l-2 3.4 2 1.5A7 7 0 005 12a7 7 0 00.1 1.3l-2 1.5 2 3.4 2.3-.9a7 7 0 002.3 1.3l.4 2.4h3.4l.4-2.4a7 7 0 002.3-1.3l2.3.9 2-3.4-2-1.5A7 7 0 0019 12z"/></svg></button></div>'+
       '<nav class="hub-tabs" id="hubTabs" aria-label="Browse"></nav></div>'+
@@ -2588,16 +2617,16 @@ function buildHub(){
       '<div id="hubHero" hidden></div><div id="hubRows"></div>';
   document.getElementById('hubSearch').onclick=openSearch;
   document.getElementById('hubHelp').onclick=openHelp;
-  document.getElementById('hubFav').onclick=function(){setHubTab(hubFavView?'home':'fav')};
   document.getElementById('chooseLang').onchange=function(){hubLang=this.value;hubLimit=48;renderHubRows()};
   document.getElementById('chooseCat').onchange=function(){hubCat=this.value;hubLimit=48;renderHubRows()};
   renderHubRows();
 }
-var HUB_TABS=[['home','Home'],['free','Live TV'],['jio','JioTV'],['ott','OTT']];
+var HUB_TABS=[['home','Home'],['free','Live TV'],['jio','JioTV'],['ott','Movies & Shows'],['fav','My List']];
 function renderTabs(){
   var host=document.getElementById('hubTabs'); if(!host)return;
   if(!host.children.length)HUB_TABS.forEach(function(t){
-    var b=document.createElement('button'); b.className='htab'; b.dataset.tab=t[0]; b.textContent=t[1];
+    var b=document.createElement('button'); b.className='htab'; b.dataset.tab=t[0];if(t[0]==='fav')b.id='hubFav';
+    b.innerHTML=(window.cinema?cinema.icon(t[0]):'')+'<span>'+esc(t[1])+'</span>'+(t[0]==='ott'?'<small>Movies</small>':'');
     b.onclick=function(){setHubTab(t[0])};host.appendChild(b);
   });
   Array.prototype.forEach.call(host.children,function(b){
@@ -2605,8 +2634,6 @@ function renderTabs(){
     b.classList.toggle('on',active);
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   });
-  var fav=document.getElementById('hubFav');fav.classList.toggle('on',hubFavView);
-  fav.setAttribute('aria-pressed',String(hubFavView));
 }
 function setHubTab(tab,category){
   if(tab==='jio'&&!jioSignedIn()){openJio();return}
@@ -2641,6 +2668,7 @@ function refreshHome(){
 }
 function buildFeature(){
   var hero=document.getElementById('hubHero'), c=hubTab==='home'?featuredChannel():null;
+  if(hubTab==='home'&&window.cinema&&cinema.render(hero))return;
   hero.hidden=!c;hero.textContent=''; if(!c)return;
   var label=watchHist.indexOf(c.num)>=0?'Watch again':'Watch live';
   var title=hubClean(c.name), sub=[c.jio?'JioTV':catOf(c),c.lang].filter(Boolean).join(' · ');
@@ -2653,6 +2681,7 @@ function buildFeature(){
 function renderHubRows(){
   var rc=document.getElementById('hubRows'); if(!rc)return;
   var offsets={};rc.querySelectorAll('.hrow').forEach(function(row){offsets[row.dataset.title]=row.lastChild.scrollLeft});
+  document.getElementById('hub').classList.toggle('home-view',hubTab==='home');
   renderTabs();buildFeature();
   var browse=hubTab==='free'||hubTab==='jio';
   document.getElementById('hubFilters').hidden=!browse;
@@ -2673,7 +2702,7 @@ function renderHubRows(){
       var edit=document.createElement('button');edit.className='personal-edit';edit.textContent='Tune picks';edit.onclick=personal.show;h.appendChild(edit);
     }
     if(row.ott&&!hubFavView&&window.partners)partners.heading(h,row.title);
-    if(row.ott&&!hubFavView&&row.items.length>6){
+    if(row.ott&&!row.rail&&!hubFavView&&row.items.length>6){
       var expand=document.createElement('button');expand.className='see-all';
       expand.textContent='See all '+row.items.length;expand.setAttribute('aria-expanded','false');
       expand.onclick=function(){
@@ -2706,6 +2735,7 @@ function renderHubRows(){
         t.appendChild(tile);
       });
       sec.appendChild(t);
+      if(window.cinema&&!row.grid&&hubTab==='home')cinema.arrows(h,t);
     }
     rc.appendChild(sec);
     if(!row.grid&&t&&offsets[row.title])t.scrollLeft=offsets[row.title];
@@ -2739,7 +2769,8 @@ function hubTile(c){
   var name=hubClean(c.name);
   d.innerHTML='<button class="station-play" aria-label="Watch '+esc(name)+'"><span class="htile-art">'+
     hubLogo(c)+'<span class="ph">'+esc(initials(c))+'</span></span>'+
-    '<span class="htile-nm">'+esc(name)+'</span></button>';
+    '<span class="htile-nm">'+esc(name)+'</span>'+
+    '<span class="programme" data-now="'+c.num+'" data-fallback="'+esc(c.lang||catOf(c))+'">'+esc(cardProg(c)||c.lang||catOf(c))+'</span></button>';
   var b=heartButton();b.dataset.save=c.num;d.appendChild(b);syncSaved(b,c.num);
   b.onclick=function(){toggleFav(c.num)};
   d.firstChild.onclick=function(){playChannel(c.num)};
@@ -2776,6 +2807,10 @@ function finish(){
   var last=parseInt(localStorage.getItem('stb_last')||'',10);
   currentNum=(last&&byNum(last))?last:CH[0].num;
   if(TV){
+    var scroller=document.getElementById('main');
+    scroller.addEventListener('scroll',function(){
+      document.getElementById('tvhome').classList.toggle('past-top',scroller.scrollTop>18);
+    },{passive:true});
     // TV: build the trimmed, lazy rails (only what's reached) and stop the
     // decorative SVG (SMIL) animations, which otherwise repaint constantly and
     // make a weak TV box sluggish.

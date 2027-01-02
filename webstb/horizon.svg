@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMax slice">
+ <defs>
+  <path id="hill" d="M-80 600V320L30 306 156 320 232 262 327 277 385 300 425 290 520 330 571 348 640 310 730 330 770 352 810 353 851 369 985 380 1072 357 1150 371 1284 292 1358 285 1490 216V600Z"/>
+  <path id="bird" d="M0 0q9-2 15 3 3-9 14-11-7 3-12 16Q9 2 0 0"/>
+  <g id="tower">
+   <path d="M0 0V-56H10V-88H14V-56H28V-36H32V0ZM30 0v-41h11v-23h25v20h32v44z"/>
+   <path stroke="#ffbd8f" opacity=".65" stroke-dasharray="3 3 5 8" stroke-width="2" d="M3-48h22M3-41h16M45-52h15M44-45h16M40-33h46M3-15h69"/>
+  </g>
+  <g id="crane">
+   <path d="M0 0l10-75h16l12 75h-6L17-65 7 0M5-75v-7h26v7M-27-78h143v3H-27z"/>
+   <path d="M-20-78l39-29 6 29M6-78l13-29 61 29M19-107v29M94-78v36" fill="none" stroke="#1c1725" stroke-width="2"/>
+  </g>
+  <pattern id="ripple" width="228" height="24" patternUnits="userSpaceOnUse">
+   <path d="M0 4h48m5 0h119m-75 2h81m-23 4h73M5 12h71m4 0h33m-89 3h18m67 1h57M45 19h146m-6 2h26M55 22h18" stroke="#180f20" stroke-width="1.3"/>
+  </pattern>
+ </defs>
+ <g fill="#371e34"><use href="#hill" opacity=".24" transform="translate(-50 -66)"/><use href="#hill" opacity=".42" transform="translate(36 -34)"/><use href="#hill" opacity=".52"/></g>
+ <g fill="#1c1725" opacity=".85">
+  <use href="#crane" transform="translate(1210 401) scale(1.25)"/>
+  <use href="#crane" transform="translate(1310 397) scale(-.73 .73)"/>
+  <use href="#crane" transform="translate(805 407) scale(-.83 .83)"/>
+  <use href="#tower" x="635" y="404"/><use href="#tower" x="745" y="430"/>
+  <use href="#tower" transform="translate(817 424) scale(.67)"/>
+  <use href="#tower" transform="translate(920 417) scale(-.55 .55)"/>
+  <use href="#tower" x="1323" y="405"/>
+  <path d="M0 372h540v-40h75v43h123v26h110v6h111v-6h5v6h146v-4h55v-5h107v-6h30v-10h137v39H0Z"/>
+  <path d="M947 386h23v-8h14v12l64 1 14-6-12 18h-94zm38-4v-28h2v28z"/>
+  <use href="#bird" x="982" y="132"/><use href="#bird" x="936" y="164"/>
+  <use href="#bird" transform="translate(1002 175) scale(.6)"/><use href="#bird" transform="translate(1053 144) scale(.5)"/>
+ </g>
+ <path d="M0 416h1440v184H0Z" fill="url(#ripple)" opacity=".84"/>
+ <path d="M0 600V410l310-12 330 15 9 18 150 15 130 60 113 18 236-58 78-43 84-15v192Z" fill="#0c0b13"/>
+</svg>
