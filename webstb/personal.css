@@ -1,0 +1,24 @@
+#personalLaunch{display:flex;width:100%;justify-content:space-between;padding:14px;border:1px solid #ffffff1a;background:#ffffff08;color:white;cursor:pointer;font:600 15px system-ui;border-radius:14px;margin:14px 0}
+#personalLaunch[hidden],#aura-profile[hidden],#profile-choices[hidden]{display:none}
+#aura-profile{position:fixed;inset:0;z-index:180;display:grid;place-items:center;background:#08060ce0;backdrop-filter:blur(10px);padding:14px}
+#aura-profile section{max-height:92vh;overflow:auto;width:min(470px,100%);border:1px solid #ffffff20;background:linear-gradient(145deg,#302231,#17141e 55%);padding:22px;border-radius:22px;color:white;text-align:left}
+#aura-profile header,#profile-enable{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#aura-profile h2,#aura-profile h3{font:700 22px/1.2 var(--display);letter-spacing:-.02em;margin:0}
+#aura-profile h3{font-size:18px}
+#aura-profile button,#pair-field{border:1px solid #ffffff20;border-radius:12px;color:white;padding:10px 13px;min-height:43px;font:600 14px/1.2 system-ui;background:#ffffff09;cursor:pointer}
+#aura-profile header button{font-size:24px;padding:0;width:42px;border-radius:50%;border:0}
+#aura-profile #profile-enable{margin-top:14px;width:100%;border:0;background:none;font-size:16px;padding:0}
+#profile-enable span{color:#d4ccd8;padding:5px 12px;background:#ffffff10;border-radius:30px;font-size:14px}
+#profile-enable[aria-checked=true] span,#aura-profile button[aria-pressed=true],#aura-profile .accent{color:#26151e;background:#ffb5c6}
+#aura-profile p,#aura-profile small{display:block;font:400 14px/1.45 system-ui;color:#d8d0dd;margin:6px 0 14px}
+#aura-profile small{font-size:13px;color:#bfb8c9;margin:12px 0 0}
+#aura-profile hr{margin:20px 0;border:0;border-top:1px solid #ffffff1c}
+#profile-choices,#sync-controls{display:flex;flex-wrap:wrap;gap:8px}
+#profile-choices button{min-height:39px;border-radius:22px;padding:7px 12px}
+#sync-controls button{flex:auto}
+#sync-controls button[aria-disabled=true]{opacity:.65;pointer-events:none}
+#sync-controls .danger{color:#ffc1c4}
+#sync-controls output,#sync-controls input{width:100%;min-width:0;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text;font:600 clamp(15px,4.7vw,23px)/1.6 monospace;letter-spacing:.03em;color:white;background:#08070e;border-radius:12px;padding:10px 4px}
+#aura-profile :focus-visible,html.tv #aura-profile :focus,html.tv #help :focus{outline:3px solid #ffceda;outline-offset:2px}
+#hub .hrow-h .personal-edit{margin-left:auto;background:none;border:0;color:#ffb4c6;font:600 14px system-ui;cursor:pointer;min-height:38px}
+@media(max-width:420px){#aura-profile section{padding:16px}#profile-choices button{padding:7px 10px;font-size:13px}}

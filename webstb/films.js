@@ -146,8 +146,8 @@ var films = (function(){
     });
     OTT=initial.concat(fresh);
     if(!mounted||active)return;
-    if(TV&&(tvOtt||tvFavView))refreshTVHome();
-    if(!TV&&(hubTab==='ott'||hubFavView))renderHubRows();
+    if(TV&&(tvOtt||tvFavView||(!tvBrowse&&!tvJio&&window.personal)))refreshTVHome();
+    if(!TV&&(hubTab==='ott'||hubFavView||(hubTab==='home'&&window.personal)))renderHubRows();
     if(document.getElementById('search').classList.contains('show'))searchRender(document.getElementById('sInput').value);
   }
   function load(){
@@ -250,7 +250,7 @@ var films = (function(){
     function serviceButton(item,cls){
       var label=(item.partner&&partners.copyOnly()?'Copy link for ':'Open on ')+item.provider;
       if(item.partner&&partners.inBrowser(item.provider))label='Open '+item.provider+' in browser';
-      return action(label,cls,function(){openOtt(item)});
+      return action(label,cls,function(){dirty=true;openOtt(item)});
     }
     var watch=serviceButton(m,'primary');
     if(m.id)OTT.filter(function(other){

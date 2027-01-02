@@ -658,6 +658,7 @@
   @media(max-width:380px){#hub .on-demand .hrow-h{font-size:17px}}
 </style>
 <link rel="stylesheet" href="films.css?v=31">
+<link rel="stylesheet" href="personal.css?v=5">
 </head>
 <body>
 <!-- Aura "morning bloom" logo (reusable symbol) -->
@@ -795,6 +796,7 @@
     <h3>Settings</h3>
     <p class="hint-phone">Save a channel with the heart. Find it again in Favourites.</p>
     <p class="hint-tv">Use the arrows to browse and OK to play. During playback, press OK to select the heart, then OK to save. Press Back to return.</p>
+    <button id="personalLaunch" hidden>For you &amp; sync <span aria-hidden="true">›</span></button>
     <div class="help-row"><button id="resetCodec">Show hidden channels (<span id="codecDeadN">0</span>)</button></div>
     <details class="advanced"><summary>Advanced settings</summary>
       <label for="proxyInput">Channel proxy URL</label>
@@ -904,7 +906,9 @@
      up on revalidation. -->
 <script src="channels.js"></script>
 <script src="ott.js?v=25"></script>
-<script src="films.js?v=31"></script>
+<script src="films.js?v=32"></script>
+<script src="device.js?v=5"></script>
+<script src="personal.js?v=5"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -1078,6 +1082,7 @@ try{ottSaved=new Set(JSON.parse(localStorage.getItem('aura_ott_saved')||'[]'))}c
 function savedOtt(){return OTT.filter(function(m){return ottSaved.has(m.url)})}
 function toggleOtt(m){
   if(ottSaved.has(m.url))ottSaved.delete(m.url);else ottSaved.add(m.url);
+  if(window.personal)personal.saved(m);
   try{localStorage.setItem('aura_ott_saved',JSON.stringify(Array.from(ottSaved)))}catch(e){toast('Saved for this session only.')}
 }
 function ottInfo(m){return [m.lang||m.genre,m.type].filter(Boolean).join(' · ')}
@@ -1085,6 +1090,7 @@ function selectOtt(m){if(window.films)films.open(m);else openOtt(m)}
 function openOtt(m){
   if(OTT.indexOf(m)<0 || !validOtt(m))return;
   if(m.provider===XSTREAM&&needsXstreamUpdate){toast('Update Aura to v2.5 to open Airtel Xstream Play.');return}
+  if(window.personal&&m.type!=='Live TV')personal.opened(m);
   if(m.partner){partners.launch(m);return}
   if(NATIVE_APP)location.assign(m.url); // the updated shell intercepts this navigation
   else window.open(m.url,'_blank','noopener,noreferrer');
@@ -1100,12 +1106,12 @@ function ottTile(m){
   else if((TV&&tvFavView)||(!TV&&hubFavView)){
     var label=document.createElement('span');label.className='htile-nm';label.textContent=m.provider;link.appendChild(label);
   }
-  var sub=document.createElement('span');sub.className='htile-sub';sub.textContent=m.type==='Live TV'?ottInfo(m):[m.lang,m.year].filter(Boolean).join(' · ');link.appendChild(sub);
+  var sub=document.createElement('span');sub.className='htile-sub';sub.textContent=m.type==='Live TV'?ottInfo(m):[m.lang,(TV?!tvOtt:hubTab==='home')?m.provider:m.year].filter(Boolean).join(' · ');link.appendChild(sub);
   link.onclick=function(){selectOtt(m)};d.appendChild(link);
   if(!TV){
     var heart=heartButton();d.appendChild(heart);
     function sync(){syncHeart(heart,ottSaved.has(m.url),m.name+' · '+m.provider)}
-    heart.onclick=function(){toggleOtt(m);if(hubFavView)renderHubRows();else sync()};
+    heart.onclick=function(){toggleOtt(m);if(hubFavView||hubTab==='home')renderHubRows();else sync()};
     sync();
   }
   return d;
@@ -1361,11 +1367,12 @@ function renderDots(){
 
 /* ---------- favourites ---------- */
 function toggleFav(n){ if(favs.has(n))favs.delete(n); else favs.add(n);
+  if(window.personal)personal.liveFav(n);
   localStorage.setItem('stb_favs',JSON.stringify([...favs]));
   render(); renderDots(); syncPFav();
   // Keep the visible saved indicators in sync.
   if(!TV){
-    if(hubFavView)renderHubRows();
+    if(hubFavView||hubTab==='home')renderHubRows();
     else document.querySelectorAll('[data-save="'+n+'"]').forEach(function(b){syncSaved(b,n)});
   }
   if(favView&&!favs.size){favView=false;setNav('live');render()}
@@ -1563,6 +1570,7 @@ function playChannel(n){
   function remember(){
     if(!isCurrent(session))return;
     watchHist=[n].concat(watchHist.filter(function(x){return x!==n})).slice(0,8);
+    if(window.personal)personal.watched(n);
     localStorage.setItem('stb_hist',JSON.stringify(watchHist));renderRecent();
   }
   // open fullscreen player
@@ -1993,7 +2001,8 @@ document.addEventListener('keydown',function(e){
 /* help / about */
 function openHelp(){document.querySelector('#help details').open=false;var pi=document.getElementById('proxyInput');if(pi)pi.value=PROXY||'';
   var n=document.getElementById('codecDeadN'); if(n)n.textContent=String(codecDead.size);
-  document.getElementById('help').classList.add('show')}
+  document.getElementById('help').classList.add('show');
+  if(TV&&window.personal)document.getElementById('personalLaunch').focus()}
 function closeHelp(){document.getElementById('help').classList.remove('show');setNav('live')}
 document.getElementById('helpClose').onclick=closeHelp;
 (function(){var rb=document.getElementById('resetCodec'); if(!rb)return;
@@ -2015,6 +2024,7 @@ function toast(t){ if(!toastEl){toastEl=document.createElement('div');toastEl.st
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown',function(e){
   if(!poweredOn){bootStart();return}
+  if(window.personal&&personal.keydown(e))return;
   if(window.films&&films.key(e))return;
   // Jio sign-in overlay: let the native inputs handle typing; Esc/Back closes.
   var je=document.getElementById('jio');
@@ -2032,7 +2042,15 @@ document.addEventListener('keydown',function(e){
     return;
   }
   if(document.getElementById('help').classList.contains('show')){
-    if(e.key==='Escape'||(TV&&e.key==='Enter')){e.preventDefault();closeHelp()}
+    if(e.key==='Escape'||(TV&&e.key==='Backspace')){e.preventDefault();closeHelp()}
+    else if(TV){
+      var options=Array.from(document.querySelectorAll('#help button,#help summary,#help input')).filter(function(b){return b.offsetWidth});
+      var at=options.indexOf(document.activeElement);
+      if(/^Arrow/.test(e.key)){
+        var step=e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1;
+        options[(at+step+options.length)%options.length].focus();e.preventDefault();
+      }else if(e.key==='Enter'&&at>=0){e.preventDefault();if(!e.repeat)options[at].click()}
+    }
     return;
   }
   if(document.getElementById('search').classList.contains('show')){
@@ -2398,6 +2416,7 @@ function numJump(d){numBuf=(numBuf+d).slice(-6);clearTimeout(numT);toast('Channe
    when already at the home grid so the app can exit. */
 window.auraBack=function(){
   try{
+    if(window.personal&&personal.hide())return true;
     if(window.films&&films.hide())return true;
     var lm=document.getElementById('langMenu');
     if(lm&&lm.classList.contains('open')){closeLangMenu();return true}
@@ -2485,6 +2504,10 @@ function onDemandRows(){
     if(entries.length)rows.push({title:name,items:entries,ott:true});
   });
   if(filter)return rows;
+  if(window.personal){
+    var recentTitles=personal.recentTitles();
+    if(recentTitles.length)rows.splice(1,0,{title:'Recently opened',items:recentTitles,ott:true});
+  }
   if(VOD.length)rows.push({title:'Free movies',items:VOD,vod:true});
   if(SERIES.length)rows.push({title:'Free series',items:SERIES,series:true});
   return rows;
@@ -2503,6 +2526,11 @@ function homeRowDefs(cap){
   }
   add('Recently watched',watchHist.map(byNum).filter(function(c){return c&&(c.jio||hubPlayable(c))}));
   if(TV)add('Favourites',savedChannels());
+  if(window.personal){
+    var picks=personal.picks();
+    if(picks.films&&picks.films.length)rows.push({title:'For you',items:picks.films,ott:true,personal:true});
+    if(picks.channels&&picks.channels.length)add('Channels for you',picks.channels);
+  }
   if(JIO_CH.length)add('JioTV',JIO_CH,'jio');
   if(ATV_CH.length)add('Airtel',ATV_CH,'Airtel');
   [['News','Live news'],['Movies','Movie channels'],['Sports','Sports'],['Entertainment','Entertainment']].forEach(function(pair){
@@ -2617,6 +2645,9 @@ function renderHubRows(){
     var sec=document.createElement('section');sec.className='hrow'+(row.grid?' grid':hubTab==='ott'?' on-demand':'');sec.dataset.title=row.title;
     var h=document.createElement('h2');h.className='hrow-h';h.textContent=row.title;sec.appendChild(h);
     if(row.ott&&row.items.some(function(m){return m.type!=='Live TV'}))sec.classList.add('films');
+    if(row.personal){
+      var edit=document.createElement('button');edit.className='personal-edit';edit.textContent='Tune picks';edit.onclick=personal.show;h.appendChild(edit);
+    }
     if(row.ott&&!hubFavView&&window.partners)partners.heading(h,row.title);
     if(row.ott&&!hubFavView&&row.items.length>6){
       var expand=document.createElement('button');expand.className='see-all';
@@ -2717,6 +2748,7 @@ function seriesTile(s){
 function finish(){
   if(poweredOn)return;
   poweredOn=true; document.getElementById('boot').style.display='none';
+  if(window.personal)personal.init();
   var last=parseInt(localStorage.getItem('stb_last')||'',10);
   currentNum=(last&&byNum(last))?last:CH[0].num;
   if(TV){
