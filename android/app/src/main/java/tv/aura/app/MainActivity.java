@@ -68,8 +68,10 @@ public class MainActivity extends Activity {
 
     /** The page is on screen: clear the loading overlay and stop the watchdog. */
     private void markLoaded(WebView view) {
-        if (pageFinished) return;
+        if (view != web || pageFinished) return;
         pageFinished = true; reloadTries = 0;
+        summarySent = false;
+        publishSummary();
         ui.removeCallbacks(watchdog);
         // Page is up — just clear the overlay (no on-screen timing/debug text).
         hideStatus();
@@ -157,6 +159,7 @@ public class MainActivity extends Activity {
     protected void releasePage() { }
 
     private void disposePage() {
+        cancelProbe();
         ui.removeCallbacksAndMessages(null);
         WebView old = web;
         web = null;
@@ -175,6 +178,7 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         long elapsed = now - getPreferences(MODE_PRIVATE).getLong("lastRendererExit", 0);
         getPreferences(MODE_PRIVATE).edit().putLong("lastRendererExit", now).apply();
+        recordProblem(crashed ? "Renderer crashed" : "System stopped renderer");
         Log.w("AuraDiag", crashed ? "Renderer crashed" : "System stopped renderer");
         finishMediaRequest(mediaRequest, false, true);
         disposePage();
@@ -221,6 +225,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createdAt = android.os.SystemClock.elapsedRealtime();
+        tv = isTelevision();
+        if (tv && android.os.Build.VERSION.SDK_INT >= 30) {
+            new Thread(this::readPreviousExit, "AuraExitHistory").start();
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         root = new FrameLayout(this);
@@ -329,6 +337,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (view != web) return;
                 pageFinished = false; hadError = false;
                 startedCount++;
                 if (tStarted == 0) tStarted = since();
@@ -625,6 +634,7 @@ public class MainActivity extends Activity {
         public void log(String msg) { appendLog("AuraWeb", msg); }
         @android.webkit.JavascriptInterface
         public String info() { return deviceInfo(); }
+
     }
 
     /** Ask for protected playback only on the hosted Aura page. */
@@ -686,8 +696,10 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
-            if (m != null) appendLog("AuraWeb", m.messageLevel() + " " + m.message()
-                    + " @" + m.lineNumber());
+            // Console callbacks run on the UI thread. Do not open and write a file
+            // for each network or image error while scrolling through the catalogue.
+            if (m != null && m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR)
+                Log.w("AuraWeb", "Page error at line " + m.lineNumber());
             return true;
         }
 
@@ -742,6 +754,124 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
     }
 
+    // A live but wedged renderer never calls onRenderProcessGone. Only one probe
+    // can be outstanding. Its timeout runs on Android's UI thread, outside JS.
+    private boolean foreground, tv, waitingForRestart;
+    private long lastKeyTime;
+    private int probeId;
+    private volatile String previousExit = "";
+    private boolean summarySent;
+
+    // Only the main Aura document should see this status, never embedded frames.
+    private void publishSummary() {
+        if (!tv || summarySent || !isAuraPage()) return;
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        long when = prefs.getLong("problemTime", 0);
+        String last = when == 0 ? "" : "\n" + prefs.getString("problem", "") + " · " +
+                java.text.DateFormat.getDateTimeInstance(3, 3).format(new java.util.Date(when));
+        String summary = "Aura " + appVersionName() + " · Android " + android.os.Build.VERSION.RELEASE
+                + last + previousExit;
+        summarySent = true;
+        web.evaluateJavascript("window.auraStability=" + org.json.JSONObject.quote(summary) +
+                ";window.dispatchEvent(new Event('aura-stability'));", null);
+    }
+
+    private void cancelProbe() {
+        probeId++;
+        ui.removeCallbacks(probe);
+        ui.removeCallbacks(showRecovery);
+        if (waitingForRestart) {
+            waitingForRestart = false;
+            status.setOnClickListener(null);
+            status.setClickable(false);
+            hideStatus();
+        }
+    }
+
+    private final Runnable showRecovery = () -> {
+        if (!foreground || web == null || isFinishing() || isDestroyed()) return;
+        if (mediaDialog != null || !pageFinished || !hasWindowFocus()) {
+            cancelProbe();
+            ui.postDelayed(this.probe, 5000);
+            return;
+        }
+        waitingForRestart = true;
+        recordProblem("Interface stopped responding");
+        summarySent = false;
+        status.setBackgroundColor(Color.rgb(15, 15, 24));
+        status.bringToFront();
+        status.setOnClickListener(v -> restartFromPrompt());
+        showStatus("Aura isn’t responding.\nPress OK to restart or Back to exit.");
+    };
+
+    private void restartFromPrompt() {
+        if (!waitingForRestart) return;
+        cancelProbe();
+        getPreferences(MODE_PRIVATE).edit().putLong("lastRendererExit", System.currentTimeMillis()).apply();
+        recreate();
+    }
+
+    private final Runnable probe = new Runnable() {
+        @Override public void run() {
+            if (!foreground || web == null || isFinishing() || isDestroyed()) return;
+            if (!hasWindowFocus() || mediaDialog != null || !pageFinished) {
+                ui.postDelayed(this, 5000);
+                return;
+            }
+            final int token = ++probeId;
+            ui.postDelayed(showRecovery, 12000);
+            web.evaluateJavascript("1", result -> {
+                if (token != probeId) return;
+                cancelProbe();
+                if (foreground && web != null) {
+                    publishSummary();
+                    ui.postDelayed(this, 5000);
+                }
+            });
+        }
+    };
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!tv) return;
+        cancelProbe();
+        if (focused && foreground && web != null) ui.postDelayed(probe, 5000);
+    }
+
+    private void recordProblem(String event) {
+        getPreferences(MODE_PRIVATE).edit().putString("problem", event)
+                .putLong("problemTime", System.currentTimeMillis()).apply();
+    }
+
+    // The OS may record an app exit even when our process couldn't write a log.
+    // Keep the reason and time only. Never read traces, URLs or account data.
+    @android.annotation.TargetApi(30)
+    private void readPreviousExit() {
+        try {
+            android.app.ActivityManager manager =
+                    (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            for (android.app.ApplicationExitInfo item :
+                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 8)) {
+                if (!getPackageName().equals(item.getProcessName())) continue;
+                String label;
+                switch (item.getReason()) {
+                    case android.app.ApplicationExitInfo.REASON_ANR: label = "App not responding"; break;
+                    case android.app.ApplicationExitInfo.REASON_LOW_MEMORY: label = "Low memory"; break;
+                    case android.app.ApplicationExitInfo.REASON_CRASH: label = "App crash"; break;
+                    case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE: label = "Native crash"; break;
+                    default: continue;
+                }
+                previousExit = "\nLast Android incident · " + label + " · " +
+                        java.text.DateFormat.getDateTimeInstance(3, 3).format(new java.util.Date(item.getTimestamp()));
+                ui.post(() -> {
+                    summarySent = false;
+                    if (pageFinished && foreground && !waitingForRestart) publishSummary();
+                });
+                return;
+            }
+        } catch (RuntimeException ignored) { /* Some TV vendors omit this history. */ }
+    }
+
     /**
      * Drive the web app with the TV remote's D-pad. WebView does not reliably
      * deliver D-pad arrow/OK presses to the page's JS key handlers (which is why
@@ -753,6 +883,13 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (mediaDialog != null) return super.dispatchKeyEvent(event);
+        if (waitingForRestart && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) { finish(); return true; }
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
+                if (event.getRepeatCount() == 0) restartFromPrompt();
+                return true;
+            }
+        }
         if (web != null && customView == null && event.getAction() == KeyEvent.ACTION_DOWN) {
             String key = null;
             switch (event.getKeyCode()) {
@@ -766,6 +903,9 @@ public class MainActivity extends Activity {
                 default: break;
             }
             if (key != null) {
+                if (tv && event.getRepeatCount() > 0 &&
+                        ("Enter".equals(key) || event.getEventTime() - lastKeyTime < 130)) return true;
+                lastKeyTime = event.getEventTime();
                 injectKey(key);
                 return true;
             }
@@ -783,7 +923,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web == null) { finish(); return; }
+        if (web == null || waitingForRestart) { finish(); return; }
         if (customView != null) {
             chrome.onHideCustomView();
             return;
@@ -812,6 +952,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        foreground = false;
+        cancelProbe();
         super.onPause();
         if (web != null) web.onPause();
     }
@@ -819,7 +961,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = true;
         if (web != null) web.onResume();
+        if (tv && web != null) {
+            cancelProbe();
+            ui.postDelayed(probe, 5000);
+        }
     }
 
     @Override

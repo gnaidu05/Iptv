@@ -59,7 +59,7 @@ info=ev("""()=>{
  return [visits,max,tvRows.length,health.settings.lite]
 }""")
 print('Rows [focus changes,peak tiles,row count,light]',info,flush=True)
-assert info[1]<=48 and info[-1] is True
+assert info[1]<=36 and info[-1] is True
 ev("playChannel(nums[0]);hls.parsed()")
 assert ev("hls.config.maxBufferSize===8000000&&hls.autoLevelCapping===1")
 ev("hls.lost()")
@@ -109,6 +109,49 @@ assert ev('counter===destroyed+1&&pstatus.style.display==="none"&&currentNum===n
 ev("hls.lost();playChannel(nums[2]);hls.parsed();window.endCount=counter")
 p.clock.fast_forward(6000)
 assert ev("counter===endCount&&currentNum===nums[2]")
+# A moving clock can mask a dead video decoder. Arm only after real progress.
+ev("""()=>{
+  closePlayer();
+  Object.defineProperties(video,{
+    videoWidth:{configurable:true,get:()=>1280},videoHeight:{configurable:true,get:()=>720},
+    seeking:{configurable:true,get:()=>window.fakeSeek||false}
+  });
+  window.framesShown=10;
+  video.getVideoPlaybackQuality=()=>({totalVideoFrames:framesShown,droppedVideoFrames:0});
+  playChannel(nums[0]);hls.parsed();
+}""")
+for i in range(11):
+ ev("position+=2")
+ p.clock.fast_forward(2000)
+assert ev("!!hls") # Unsupported constant counter must not trigger recovery
+ev("framesShown+=1;position+=2")
+p.clock.fast_forward(2000)
+for i in range(8):
+ ev("position+=2")
+ p.clock.fast_forward(2000)
+assert ev("!hls&&pmsg.textContent.includes('1 of 2')")
+ev("window.auraStability='Aura 2.9 · Android 11';closePlayer();openHelp();healthDetails.open=true")
+p.wait_for_function("stability.textContent.includes('Picture frozen')&&stability.textContent.includes('Aura 2.9')")
+ev("closeHelp();playChannel(nums[0]);hls.parsed();window.fakeSeek=true")
+p.clock.fast_forward(2100)
+p.clock.fast_forward(21000)
+assert ev("!hls&&pmsg.textContent.includes('1 of 2')")
+ev("fakeSeek=false;closePlayer()")
+print('PASS moving clock with frozen frames, unsupported frame counter, local incident summary and stuck seek',flush=True)
+
+ev("""()=>{
+  tvRows[tvRow].items=nums.map(byNum);
+  playChannel(nums[0]);hls.parsed();
+  window.beforeScroll=counter;
+  for(let i=0;i<37;i++)document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}));
+}""")
+assert ev("zapTarget===nums[7]&&!hls&&counter===beforeScroll&&!document.querySelector('#tvrows img')")
+p.clock.fast_forward(300)
+assert ev("currentNum===nums[7]&&hls&&counter===beforeScroll+1")
+ev('hls.parsed();zap(-1);closePlayer()')
+p.clock.fast_forward(500)
+assert ev('!inPlayer&&!hls&&counter===beforeScroll+1&&document.querySelector("#tvrows [data-i]")!==null')
+print('PASS 37 remote steps, one final stream, release Home artwork and cancel with Back',flush=True)
 ev("closePlayer();openHelp();document.querySelector('[data-play-pref=auto]').click();closeHelp();playChannel(nums[0]);hls.parsed();hls.lost()")
 assert ev("!health.settings.auto&&player.classList.contains('failed')&&counter===destroyed")
 print('PASS 250 rapid switches, stale callbacks, one player, cancel pending retry, recovery opt-out',flush=True)

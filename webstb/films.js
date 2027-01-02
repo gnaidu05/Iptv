@@ -162,8 +162,11 @@ var films = (function(){
     if(!options.length)return;
     var img=document.createElement('img');img.alt='';img.decoding='async';img.referrerPolicy='no-referrer';
     if(!large)img.loading='lazy';
-    img.onerror=function(){if(options.length)img.src=options.shift();else img.remove()};
-    img.src=options.shift();box.appendChild(img);
+    img.onerror=function(){if(!img.isConnected)return;if(options.length)img.src=options.shift();else img.remove()};
+    if(!large&&TV&&window.health&&health.settings.lite&&box.classList.contains('ott-art'))
+      img.dataset.src=options.shift();
+    else img.src=options.shift();
+    box.appendChild(img);
   }
   function decorate(d,link,art,m){
     d.classList.add('film-tile');

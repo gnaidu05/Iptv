@@ -28,6 +28,7 @@ var health=(function(){
   function fail(reason){
     const a=active;
     if(!valid(a))return;
+    if(TV)save('aura_last_stall',{reason,time:Date.now()});
     const offline=navigator.onLine===false;
     const canRetry=settings.auto&&a.count<2;
     const c=a.channel;
@@ -62,13 +63,36 @@ var health=(function(){
     pStatus('tuning','Reconnecting · '+count+' of 2');
     retry=setTimeout(resume,count===1?1500:4500);
   }
+  // The media clock can advance with audio while the picture is frozen.
+  // Arm only after seeing frames advance on this tune. Some TVs always return 0.
+  function pictureStuck(a,v,now){
+    if(!TV||!a.started||!v.videoWidth||!v.videoHeight||!v.getVideoPlaybackQuality)return false;
+    let q;
+    try{q=v.getVideoPlaybackQuality()}catch(_){return false}
+    const shown=q.totalVideoFrames-q.droppedVideoFrames;
+    if(!Number.isFinite(shown)||shown<=0){a.frames=null;return false}
+    if(a.frames==null||shown<a.frames){
+      a.frames=shown;a.frameAt=0;
+    }else if(shown>a.frames){
+      a.frames=shown;a.frameAt=now;
+    }
+    return !!a.frameAt&&now-a.frameAt>=16000;
+  }
   function observe(){
     const a=active;
     if(!valid(a))return;
     const v=$('video'),now=Date.now();
-    if(document.hidden||v.seeking||a.started&&v.paused&&!v.ended&&!v.error){
-      a.last=now;a.stable=0;return;
+    if(document.hidden||a.started&&v.paused&&!v.ended&&!v.error){
+      a.last=now;a.stable=0;a.frames=null;a.seekingSince=0;return;
     }
+    if(v.seeking){
+      if(!a.seekingSince)a.seekingSince=now;
+      a.stable=0;a.frames=null;
+      if(now-a.seekingSince>=20000)fail('Seek stalled');
+      return;
+    }
+    if(a.seekingSince){a.last=now;a.seekingSince=0}
+    if(pictureStuck(a,v,now)){fail('Picture frozen');return}
     if(v.ended&&a.started){fail('Stream ended');return}
     if(Math.abs(v.currentTime-a.time)>.05&&!v.paused){
       a.time=v.currentTime;a.last=now;
@@ -167,6 +191,18 @@ var health=(function(){
       }
     }
   }
+  function diagnostics(){
+    const note=$('stability');
+    if(!note||!TV)return;
+    const lines=[];
+    if(typeof window.auraStability==='string')lines.push(window.auraStability);
+    const last=read('aura_last_stall',null);
+    if(last&&typeof last.reason==='string'&&Number.isFinite(last.time)){
+      lines.push('Last playback issue · '+last.reason+' · '+new Date(last.time).toLocaleString());
+    }
+    note.hidden=!lines.length;
+    note.textContent=lines.join('\n');
+  }
   function draw(){
     const box=$('healthList');
     box.textContent='';
@@ -205,11 +241,15 @@ var health=(function(){
         draw();
       };
     }
+    addEventListener('aura-stability',diagnostics);
+    $('healthDetails').addEventListener('toggle',()=>{
+      if($('healthDetails').open)diagnostics();
+    });
     $('checkNow').onclick=()=>check(true);
     $('video').addEventListener('ended',()=>{if(valid(active)&&active.started)observe()});
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden)cancelScan();
-      if(active){active.last=Date.now();active.stable=0}
+      if(active){active.last=Date.now();active.stable=0;active.frames=null;active.seekingSince=0}
     });
     setTimeout(()=>check(false),20000);
     setInterval(()=>check(false),90000);

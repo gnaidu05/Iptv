@@ -815,6 +815,7 @@
         <button role="switch" data-play-pref="lite" id="lightMode"><span>Light mode<small id="lightNote"></small></span><b></b></button>
         <details id="healthDetails">
           <summary>Channel health <span id="healthCount">View</span></summary>
+          <small id="stability" style="white-space:pre-line" hidden></small>
           <div id="healthList"></div>
           <small id="checkNote" role="status">Check up to five public playlists. No video is played.</small>
           <button id="checkNow">Check now</button>
@@ -929,11 +930,11 @@
      up on revalidation. -->
 <script src="channels.js"></script>
 <script src="ott.js?v=25"></script>
-<script src="films.js?v=32"></script>
+<script src="films.js?v=33"></script>
 <script src="device.js?v=5"></script>
 <script src="personal.js?v=5"></script>
 <script src="cinema.js?v=62"></script>
-<script src="health.js?v=28"></script>
+<script src="health.js?v=29"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -1433,6 +1434,7 @@ function remoteControl(key){
   return true;
 }
 function resetTune(){
+  clearTimeout(zapTimer);zapTarget=null;
   if(window.health)health.stop();
   clearRemoteControl();
   playSession++;
@@ -1626,6 +1628,7 @@ function tune(v,url,vlc,onok,onfail){
 function playChannel(n,recoveryCount){
   var c=byNum(n); if(!c)return;
   var session=resetTune();
+  if(!inPlayer)releaseTVArt();
   currentNum=n; setHero(n);tuneCodecFail=false;
   if(window.__hlsReady===false)window.__hlsReady=undefined;
   if(window.health)health.begin(c,session,recoveryCount);
@@ -1776,6 +1779,7 @@ function playChannel(n,recoveryCount){
 function playVOD(m){
   if(!m||!m.url)return;
   resetTune();
+  releaseTVArt();
   inPlayer=true; vodPlaying=true; currentNum=-1;
   var pl=document.getElementById('player'); pl.classList.add('show'); pl.classList.add('vod');
   var v=document.getElementById('video'); destroyHls(v); clearYt();
@@ -2256,6 +2260,16 @@ function jioTvRows(){
 window.tvImgErr=function(im){var s=document.createElement('span');s.className='ph';
   s.textContent=im.getAttribute('data-ph')||''; if(im.parentNode)im.replaceWith(s);};
 
+function tvLight(){return TV&&window.health&&health.settings.lite}
+function releaseTVArt(){
+  if(!tvLight())return;
+  // The close path rebuilds the rails. Keep only the row data during playback.
+  tvRows.forEach(function(row){
+    clearTimeout(row.images);
+    if(row.track)row.track.textContent='';
+    row.built=false;
+  });
+}
 function buildTVHome(){
   var host=document.getElementById('tvhome'); if(!host)return;
   if(tvFavView){
@@ -2299,7 +2313,7 @@ function tvLogo(c){ return c.logo
 function ensureTVRow(r,col){
   var row=tvRows[r];if(!row)return;
   // Keep a sliding window of tiles even for very long channel/language rows.
-  var target=col==null?(tvCols[r]||0):col,limit=16;
+  var target=col==null?(tvCols[r]||0):col,limit=tvLight()?12:16;
   if(row.built&&target>=row.start&&
     (target+8<=row.start+limit||row.start+limit>=row.items.length))return;
   row.start=Math.max(0,Math.min(target-4,row.items.length-limit));
@@ -2336,11 +2350,22 @@ function ensureTVRow(r,col){
   row.track.appendChild(frag);
   tvRevealImages(r,target+6);
 }
-function tvRevealImages(r,upto){ var row=tvRows[r]; if(!row||!row.built)return; var cards=row.track.children;upto-=row.start;
+function tvRevealImages(r,upto){
+  var row=tvRows[r];if(!row||!row.built)return;
+  clearTimeout(row.images);
+  // Let a fast remote scroll settle before fetching images for the new viewport.
+  if(tvLight())row.images=setTimeout(function(){
+    if(row===tvRows[r]&&row.built&&!inPlayer&&row.track.isConnected)revealRow(row,upto);
+  },130);
+  else revealRow(row,upto);
+}
+function revealRow(row,upto){
+  var cards=row.track.children;upto-=row.start;
   for(var i=Math.max(0,upto-10);i<=upto&&i<cards.length;i++){var im=cards[i].querySelector('img[data-src]');
     if(im){im.src=im.getAttribute('data-src');im.removeAttribute('data-src');}} }
 function tvTileAt(r,i){var row=tvRows[r];return row&&row.track?row.track.children[i-row.start]:null}
 function tvFocus(r,i){
+  var center=tvZone!=='rails'||tvRow!==r||!tvRows[r]||!tvRows[r].built;
   if(!tvRows.length||!tvRows[0].items.length)return;
   document.getElementById('tvFeature').classList.remove('active');
   r=Math.max(0,Math.min(tvRows.length-1,r));
@@ -2359,7 +2384,9 @@ function tvFocus(r,i){
   card.classList.add('sel');
   var track=card.parentNode; track.style.transform='translateX(-'+Math.max(0,card.offsetLeft-track.firstElementChild.offsetLeft)+'px)';
   tvRevealImages(r,i+5);
-  track.parentNode.scrollIntoView({block:'center',behavior:'auto'});
+  if(!tvLight()||center){
+    track.parentNode.scrollIntoView({block:'center',behavior:'auto'});
+  }
   var c=tvRows[r].items[i]; if(!inPlayer&&c&&c.num!=null)currentNum=c.num;
 }
 function tvBarAct(a){
@@ -2530,27 +2557,44 @@ function homeNav(e){
   if(k==='ArrowLeft'&&focusIndex%cols()===0){enterRail();e.preventDefault();return true}
   return false;
 }
+// While a key is held, preview each number but only open the final stream.
+var zapTarget=null,zapTimer=0;
+function queueChannel(n){
+  if(!TV||!inPlayer||document.getElementById('player').classList.contains('failed')){playChannel(n);return}
+  if(zapTarget===null){
+    resetTune();
+    destroyHls(document.getElementById('video'));clearYt();
+    if(window.__hideBuf)window.__hideBuf();
+  }
+  zapTarget=n;showSurf(n);
+  clearTimeout(zapTimer);
+  zapTimer=setTimeout(function(){
+    if(inPlayer&&zapTarget===n)playChannel(n);
+  },240);
+}
 function zap(delta){
-  var active=byNum(currentNum);
+  var from=zapTarget===null?currentNum:zapTarget;
+  var active=byNum(from);
   if(active&&active.jio&&JIO_CH.length){
     var jioPool=!TV&&hubTab==='jio'&&hubPool.includes(active)?hubPool:JIO_CH;
     var j=jioPool.indexOf(active);
-    if(j>=0){var next=jioPool[(j+delta+jioPool.length)%jioPool.length];playChannel(next.num);return}
+    if(j>=0){var next=jioPool[(j+delta+jioPool.length)%jioPool.length];queueChannel(next.num);return}
   }
   // On TV, surf within the category you were browsing (feels like a real TV's
   // channel up/down within a genre); elsewhere step through all channels.
   if(TV&&tvRows[tvRow]&&!tvRows[tvRow].ott&&!tvRows[tvRow].vod&&!tvRows[tvRow].series&&tvRows[tvRow].items.length){
     var items=tvRows[tvRow].items;
-    var p=items.findIndex(function(c){return c.num===currentNum}); if(p<0)p=tvCols[tvRow]||0;
+    var p=items.findIndex(function(c){return c.num===from}); if(p<0)p=tvCols[tvRow]||0;
     p=(p+delta+items.length)%items.length; tvCols[tvRow]=p;
-    showSurf(items[p].num); playChannel(items[p].num); return;
+    queueChannel(items[p].num); return;
   }
   var pool=(!TV&&!hubFavView&&hubTab==='free'&&hubPool.length)?hubPool:CH;
-  var pos=pool.findIndex(function(c){return c.num===currentNum});if(pos<0)pos=0;
-  pos=(pos+delta+pool.length)%pool.length; playChannel(pool[pos].num)}
+  var pos=pool.findIndex(function(c){return c.num===from});if(pos<0)pos=0;
+  pos=(pos+delta+pool.length)%pool.length; queueChannel(pool[pos].num)}
 var surfT=null;
 function showSurf(n){ var c=byNum(n); if(!c)return;
-  document.getElementById('surfLogo').innerHTML=logoImg(c);
+  if(tvLight())document.getElementById('surfLogo').textContent=initials(c);
+  else document.getElementById('surfLogo').innerHTML=logoImg(c);
   document.getElementById('surfNum').textContent=String(n).padStart(3,'0');
   document.getElementById('surfName').textContent=c.name.replace(/\s*\(.*?\)\s*/,' ').trim();
   document.getElementById('surfProg').textContent=progLine(n)||catOf(c);
