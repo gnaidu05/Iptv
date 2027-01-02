@@ -656,6 +656,7 @@
   #hub .hrow-h .see-all{flex-shrink:0}
   @media(max-width:380px){#hub .on-demand .hrow-h{font-size:17px}}
 </style>
+<link rel="stylesheet" href="films.css?v=26">
 </head>
 <body>
 <!-- Aura "morning bloom" logo (reusable symbol) -->
@@ -860,7 +861,7 @@
   <div class="s-in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
     <input id="sInput" aria-label="Search channels, movies and series" placeholder="Search Aura" autocomplete="off">
     <button id="sClose" aria-label="Close search">Cancel</button></div>
-  <div class="s-hint">Search by title, channel, number, language or app</div>
+  <div class="s-hint">Search by title, actor, channel, number, language or app</div>
   <div id="sResults"></div>
 </div>
 
@@ -902,6 +903,7 @@
      up on revalidation. -->
 <script src="channels.js"></script>
 <script src="ott.js?v=25"></script>
+<script src="films.js?v=26"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -1077,6 +1079,7 @@ function toggleOtt(m){
   try{localStorage.setItem('aura_ott_saved',JSON.stringify(Array.from(ottSaved)))}catch(e){toast('Saved for this session only.')}
 }
 function ottInfo(m){return [m.lang||m.genre,m.type].filter(Boolean).join(' · ')}
+function selectOtt(m){if(window.films)films.open(m);else openOtt(m)}
 function openOtt(m){
   if(OTT.indexOf(m)<0 || !validOtt(m))return;
   if(m.provider===XSTREAM&&needsXstreamUpdate){toast('Update Aura to v2.5 to open Airtel Xstream Play.');return}
@@ -1090,11 +1093,12 @@ function ottTile(m){
   var art=document.createElement('span'); art.className='htile-art ott-art';
   art.dataset.theme=m.provider===XSTREAM?(m.type==='Live TV'?'live':'airtel'):m.provider==='ZEE5'?'zee':'sony';
   art.textContent=m.name;link.appendChild(art);
-  if((TV&&tvFavView)||(!TV&&hubFavView)){
+  if(m.type!=='Live TV'&&window.films)films.decorate(d,link,art,m);
+  else if((TV&&tvFavView)||(!TV&&hubFavView)){
     var label=document.createElement('span');label.className='htile-nm';label.textContent=m.provider;link.appendChild(label);
   }
-  var sub=document.createElement('span');sub.className='htile-sub';sub.textContent=ottInfo(m);link.appendChild(sub);
-  link.onclick=function(){openOtt(m)};d.appendChild(link);
+  var sub=document.createElement('span');sub.className='htile-sub';sub.textContent=m.type==='Live TV'?ottInfo(m):[m.lang,m.year].filter(Boolean).join(' · ');link.appendChild(sub);
+  link.onclick=function(){selectOtt(m)};d.appendChild(link);
   if(!TV){
     var heart=heartButton();d.appendChild(heart);
     function sync(){syncHeart(heart,ottSaved.has(m.url),m.name+' · '+m.provider)}
@@ -1901,10 +1905,10 @@ function searchRender(q){
     var b=document.createElement('div');b.className='c-sub';b.textContent=detail;d.appendChild(b);
     d.onclick=function(){closeSearch();action()};res.appendChild(d);
   }
-  OTT.filter(function(m){return match([m.name,m.provider,m.lang,m.genre,m.type,m.provider===XSTREAM?'xtreme xstream':''],m.type)})
+  OTT.filter(function(m){return match([m.name,m.provider,m.lang,m.genre,m.type,m.year,m.provider===XSTREAM?'xtreme xstream':''].concat(m.cast||[]),m.type)})
     .sort(function(a,b){return Number(clean(b.name)===needle)-Number(clean(a.name)===needle)})
     .forEach(function(m){
-      result(m.name,ottInfo(m)+' · Open on '+m.provider,function(){openOtt(m)});
+      result(m.name,[m.year,ottInfo(m),m.provider].filter(Boolean).join(' · '),function(){selectOtt(m)});
     });
   VOD.filter(function(m){return match([m.name,m.group,"Free movie"],"Movie")}).slice(0,10).forEach(function(m){
     result(m.name,'Free movie',function(){playVOD(m)});
@@ -2008,6 +2012,7 @@ function toast(t){ if(!toastEl){toastEl=document.createElement('div');toastEl.st
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown',function(e){
   if(!poweredOn){bootStart();return}
+  if(window.films&&films.key(e))return;
   // Jio sign-in overlay: let the native inputs handle typing; Esc/Back closes.
   var je=document.getElementById('jio');
   if(je&&je.classList.contains('show')){ if(e.key==='Escape'||e.key==='Backspace'){closeJio();e.preventDefault();} return; }
@@ -2230,7 +2235,7 @@ function homeNavTV(e){
   else if(k==='ArrowDown')tvFocus(tvRow+1,tvCols[tvRow+1]!=null?tvCols[tvRow+1]:0);
   else if(k==='ArrowUp'){ if(tvRow>0)tvFocus(tvRow-1,tvCols[tvRow-1]!=null?tvCols[tvRow-1]:0);
     else { tvZone='bar'; tvBarIdx=0; var bb=tvBarBtns(); if(bb[0])bb[0].classList.add('kbf'); document.getElementById('main').scrollTo({top:0,behavior:'auto'}); } }
-  else if(k==='Enter'){ var c=row.items[col]; if(c){ row.ott?openOtt(c):row.series?openEpisodes(c):row.vod?playVOD(c):playChannel(c.num); } }
+  else if(k==='Enter'){ var c=row.items[col]; if(c){ row.ott?selectOtt(c):row.series?openEpisodes(c):row.vod?playVOD(c):playChannel(c.num); } }
   else if(k==='g'||k==='G'){ var cf=row.items[col];
     if(cf&&row.ott){toggleOtt(cf);toast(ottSaved.has(cf.url)?'Saved to Favourites':'Removed from Favourites');if(tvFavView)buildTVHome()}
     if(cf&&!row.ott&&!row.vod&&!row.series){ toggleFav(cf.num);
@@ -2362,6 +2367,7 @@ function numJump(d){numBuf=(numBuf+d).slice(-6);clearTimeout(numT);toast('Channe
    when already at the home grid so the app can exit. */
 window.auraBack=function(){
   try{
+    if(window.films&&films.hide())return true;
     var lm=document.getElementById('langMenu');
     if(lm&&lm.classList.contains('open')){closeLangMenu();return true}
     var je=document.getElementById('jio');
@@ -2437,8 +2443,9 @@ function favouriteRows(){
 }
 function onDemandRows(){
   var rows=[];
-  [XSTREAM,'Airtel Live TV','ZEE5','Sony LIV'].forEach(function(name){
+  [XSTREAM,'Explore movies','Airtel Live TV','ZEE5','Sony LIV'].forEach(function(name){
     var entries=OTT.filter(function(m){
+      if(m.automatic)return name==='Explore movies';
       return (m.provider===XSTREAM&&m.type==='Live TV'?'Airtel Live TV':m.provider)===name;
     });
     if(entries.length)rows.push({title:name,items:entries,ott:true});
@@ -2564,7 +2571,7 @@ function renderHubRows(){
   var rows=browse?channelRows():hubFavView?favouriteRows():
     hubTab==='ott'?onDemandRows():homeRowDefs(10);
   rc.textContent='';
-  if(hubTab==='ott'&&OTT.length){
+  if(hubTab==='ott'&&OTT.length&&needsXstreamUpdate){
     var note=document.createElement('p');note.className='ott-note';
     note.textContent=needsXstreamUpdate?'Update Aura to v2.5 to open Airtel titles.':'Partner titles open in their app or website.';
     rc.appendChild(note);
@@ -2572,7 +2579,8 @@ function renderHubRows(){
   rows.forEach(function(row){
     var sec=document.createElement('section');sec.className='hrow'+(row.grid?' grid':hubTab==='ott'?' on-demand':'');sec.dataset.title=row.title;
     var h=document.createElement('h2');h.className='hrow-h';h.textContent=row.title;sec.appendChild(h);
-    if(row.ott&&!hubFavView)h.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg>');
+    if(row.ott&&row.items.some(function(m){return m.type!=='Live TV'}))sec.classList.add('films');
+    if(row.ott&&!hubFavView&&row.title!=='Explore movies')h.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg>');
     if(row.ott&&!hubFavView&&row.items.length>6){
       var expand=document.createElement('button');expand.className='see-all';
       expand.textContent='See all '+row.items.length;expand.setAttribute('aria-expanded','false');
@@ -2684,6 +2692,7 @@ function finish(){
     buildHub();                      // streaming-style home for web + phone app
   }
   setHero(currentNum); renderDots(); tick();
+  if(window.films)films.load();
   jioBootLoad();                      // pull the viewer's Jio channels if signed in
   atvBootLoad();                      // and their Airtel channels if signed in
   loadEPG();

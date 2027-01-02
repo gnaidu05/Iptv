@@ -36,7 +36,7 @@ def normal(value):
     return ''.join(ch for ch in unicodedata.normalize('NFKD', value.lower()) if ch.isalnum())
 
 def image(url):
-    if isinstance(url, str) and re.fullmatch(r'https://(?:images[.]metahub[.]space|m[.]media-amazon[.]com|image[.]tmdb[.]org|img[.]airtel[.]tv)/[^\s"<>]+', url):
+    if isinstance(url, str) and re.fullmatch(r'https://(?:images[.]metahub[.]space|m[.]media-amazon[.]com|image[.]tmdb[.]org|(?:img|image)[.]airtel[.]tv|(?:xstreamcp-assets-msp|ultra-assets|nammaflix-assets)[.]streamready[.]in)/[^\s"<>]+', url):
         return url
 
 class Listing(HTMLParser):
@@ -106,6 +106,8 @@ def details(entry):
         if credits and not entry.get('cast'):
             names = re.split(r',\s*| and ', credits[1])
             entry['cast'] = [name.strip() for name in names if re.fullmatch(r"[\w .’'-]{2,50}",name)][:5]
+    if entry.get('cast'):
+        entry['cast'] = [name for name in entry['cast'] if name.lower() not in ('others','and others')]
     if not entry.get('id'):
         if not year:
             return entry
@@ -165,7 +167,12 @@ def main():
     records = {m['id']:m for m in old.get('titles', [])}
     seeds = [{**records.get(s['id'],{}), **s} for s in SEEDS]
     prior = {m['url']:m for m in old.get('movies', [])}
-    seen = set(re.findall(r'url:"([^"]+)"', (ROOT / 'webstb/ott.js').read_text()))
+    curated = (ROOT / 'webstb/ott.js').read_text()
+    seen = set(re.findall(r'url:"([^"]+)"', curated))
+    links = dict(re.findall(r'[{]name:"([^"]+)",[^}]*?url:"(https://www[.]airtelxstream[.]in/(?:movies|tv-shows)/[a-z0-9-]+/[a-zA-Z0-9_-]+)"', curated))
+    for seed in seeds:
+        if seed['name'] in links:
+            seed['url'] = links[seed['name']]
     entries = []
     with ThreadPoolExecutor(max_workers=3) as pool:
         for language, found in zip(LANGS, pool.map(listing, LANGS)):
@@ -182,8 +189,10 @@ def main():
             entries.extend(chosen)
         titles = list(pool.map(update, seeds))
         movies = list(pool.map(update, entries))
+    for seed in titles:
+        seed.pop('url', None)
     # When a source has no poster, prefer a title that has one before it.
-    movies.sort(key=lambda entry: -sum(bool(entry.get(k)) for k in ('poster','cast','rating','trailer')))
+    movies.sort(key=lambda entry: -sum(bool(entry.get(k)) for k in ('poster','art','cast','rating','trailer')))
     print('Posters:', sum(bool(x.get('poster') or x.get('art')) for x in titles+movies),
           '• Cast:', sum(bool(x.get('cast')) for x in titles+movies))
     output = dict(titles=titles, movies=movies)
