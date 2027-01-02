@@ -44,10 +44,22 @@ var cinema=(function(){
       [m.year,m.lang,genre].filter(Boolean).map(x=>'<span>'+esc(String(x))+'</span>').join('')+'</div>'+
       '<p>'+esc(story)+'</p><div class="story-actions"></div></div><div class="scenes"></div>';
     const picture=scene.firstChild;
-    if(m.art){
+    // Use landscape artwork from the catalogue's poster host and then the provider.
+    // Never stretch vertical posters or let a missing image cover the illustration.
+    const sources=[];
+    if(/^tt[0-9]{7,10}$/.test(m.id))sources.push('https://images.metahub.space/background/medium/'+m.id+'/img');
+    if(m.art)sources.push(m.art);
+    if(sources.length){
       const img=new Image();img.alt='';img.referrerPolicy='no-referrer';img.fetchPriority='high';
-      img.onload=()=>picture.classList.add('ready');
-      img.onerror=()=>img.remove();img.src=m.art;picture.appendChild(img);
+      function tryNext(){
+        if(!sources.length){img.remove();return}
+        img.src=sources.shift();
+      }
+      img.onload=()=>{
+        if(img.naturalWidth<400||img.naturalWidth<img.naturalHeight*1.25){tryNext();return}
+        picture.classList.add('ready');
+      };
+      img.onerror=tryNext;picture.appendChild(img);tryNext();
     }
     const actions=scene.querySelector('.story-actions');
     const details=()=>selectOtt(m);
