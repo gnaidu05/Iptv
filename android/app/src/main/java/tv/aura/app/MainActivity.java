@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
             final WebView w = view;
             w.postInvalidate();
             w.setVisibility(View.GONE);
-            ui.post(new Runnable() { @Override public void run() { if (w != null) w.setVisibility(View.VISIBLE); } });
+            ui.post(new Runnable() { @Override public void run() { if (web == w) w.setVisibility(View.VISIBLE); } });
         }
         Log.i("AuraDiag", "Loaded in " + since() + " ms, " + loadSummary());
     }
@@ -115,7 +115,9 @@ public class MainActivity extends Activity {
      *  and channel list every launch made cold start very slow on TV boxes; the
      *  app updates on revalidation instead. */
     private String appUrl() {
-        return isTelevision() ? APP_URL + "&tv=1" : APP_URL;
+        String url = isTelevision() ? APP_URL + "&tv=1" : APP_URL;
+        long age = System.currentTimeMillis() - getPreferences(MODE_PRIVATE).getLong("lastRendererExit", 0);
+        return age >= 0 && age < 300000L ? url + "&lite=1" : url;
     }
 
     /** True on Android TV / Fire TV / Google TV (leanback / TV ui-mode). */
@@ -150,6 +152,44 @@ public class MainActivity extends Activity {
     }
 
     private WebView web;
+    private FullscreenChromeClient chrome;
+
+    protected void releasePage() { }
+
+    private void disposePage() {
+        ui.removeCallbacksAndMessages(null);
+        WebView old = web;
+        web = null;
+        releasePage();
+        if (customView != null) root.removeView(customView);
+        customView = null;
+        customViewCallback = null;
+        if (old != null) {
+            root.removeView(old);
+            old.destroy();
+        }
+    }
+
+    // A dead renderer cannot be used again. Allow one automatic restart per minute.
+    private void rendererLost(boolean crashed) {
+        long now = System.currentTimeMillis();
+        long elapsed = now - getPreferences(MODE_PRIVATE).getLong("lastRendererExit", 0);
+        getPreferences(MODE_PRIVATE).edit().putLong("lastRendererExit", now).apply();
+        Log.w("AuraDiag", crashed ? "Renderer crashed" : "System stopped renderer");
+        finishMediaRequest(mediaRequest, false, true);
+        disposePage();
+        if (isFinishing() || isDestroyed()) return;
+        if (elapsed < 0 || elapsed >= 60000L) {
+            showStatus("Restarting Aura in light mode…");
+            ui.post(() -> { if (!isFinishing() && !isDestroyed()) recreate(); });
+        } else {
+            showStatus("Aura paused after repeated interruptions.\nPress OK or tap to restart. Back exits.");
+            status.setFocusable(true);
+            status.setFocusableInTouchMode(true);
+            status.setOnClickListener(v -> { v.setEnabled(false); recreate(); });
+            status.requestFocus();
+        }
+    }
     private FrameLayout root;
 
     // Load resilience: on a cold TV launch the network is often not up yet, so
@@ -206,6 +246,12 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view == web) rendererLost(detail.didCrash());
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleNavigation(url);
@@ -328,7 +374,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.setWebChromeClient(new FullscreenChromeClient());
+        chrome = new FullscreenChromeClient();
+        web.setWebChromeClient(chrome);
 
         // Diagnostics bridge: the web app reports device/timing info and errors
         // here; we mirror them to logcat (adb logcat -s AuraDiag AuraWeb) and to a
@@ -657,7 +704,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onShowCustomView(View view, CustomViewCallback callback) {
-            if (customView != null) {
+            if (web == null || customView != null) {
                 callback.onCustomViewHidden();
                 return;
             }
@@ -671,7 +718,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onHideCustomView() {
-            if (customView == null) return;
+            if (customView == null || web == null) return;
             root.removeView(customView);
             customView = null;
             customViewCallback.onCustomViewHidden();
@@ -736,8 +783,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (web == null) { finish(); return; }
         if (customView != null) {
-            web.getWebChromeClient().onHideCustomView();
+            chrome.onHideCustomView();
             return;
         }
         // Ask the web app to close one UI layer (player, search…). It
@@ -745,6 +793,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("(window.auraBack&&window.auraBack())?true:false", value -> {
             if (!"true".equals(value)) {
                 runOnUiThread(() -> {
+                    if (web == null || isFinishing() || isDestroyed()) return;
                     if (web.canGoBack()) {
                         web.goBack();
                     } else {
@@ -758,28 +807,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        web.saveState(outState);
+        // Always load the live page. No WebView history in the activity state bundle.
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        web.onPause();
+        if (web != null) web.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (web != null) web.onResume();
     }
 
     @Override
     protected void onDestroy() {
         finishMediaRequest(mediaRequest, false, false);
-        if (web != null) {
-            web.destroy();
-            web = null;
-        }
+        disposePage();
         super.onDestroy();
     }
 }

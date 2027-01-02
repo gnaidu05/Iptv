@@ -32,9 +32,20 @@ public final class PartnerActivity extends MainActivity {
     private WebView connected;
     private final Map<String, String> links = new HashMap<>();
 
+    @Override protected void releasePage() { connected = null; }
+
     // The content is attached before the first page navigation.
     @Override public void onContentChanged() {
         super.onContentChanged();
+        try {
+            attachPartnerLinks();
+        } catch (RuntimeException | LinkageError unsupportedWebView) {
+            // Older TV WebViews may lack optional messaging support. Keep basic TV usable.
+            android.util.Log.w("AuraDiag", "Partner links unavailable on this WebView");
+        }
+    }
+
+    private void attachPartnerLinks() {
         ViewGroup root = findViewById(android.R.id.content);
         if (root == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
         WebView page = findPage(root);
