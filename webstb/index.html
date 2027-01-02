@@ -656,7 +656,7 @@
   #hub .hrow-h .see-all{flex-shrink:0}
   @media(max-width:380px){#hub .on-demand .hrow-h{font-size:17px}}
 </style>
-<link rel="stylesheet" href="films.css?v=26">
+<link rel="stylesheet" href="films.css?v=30">
 </head>
 <body>
 <!-- Aura "morning bloom" logo (reusable symbol) -->
@@ -903,7 +903,7 @@
      up on revalidation. -->
 <script src="channels.js"></script>
 <script src="ott.js?v=25"></script>
-<script src="films.js?v=26"></script>
+<script src="films.js?v=30"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -1061,6 +1061,7 @@ var XSTREAM='Airtel Xstream Play';
 function validOtt(m){
   if(!m || !m.name || typeof m.url!=='string')return false;
   if(/[\r\n]/.test(m.url))return false;
+  if(m.partner)return window.partners && partners.valid(m);
   if(m.provider===XSTREAM){
     var path={Movie:'movies',Series:'tv-shows','Live TV':'player'}[m.type];
     return !!path && m.url.indexOf('https://www.airtelxstream.in/'+path+'/')===0 &&
@@ -1083,6 +1084,7 @@ function selectOtt(m){if(window.films)films.open(m);else openOtt(m)}
 function openOtt(m){
   if(OTT.indexOf(m)<0 || !validOtt(m))return;
   if(m.provider===XSTREAM&&needsXstreamUpdate){toast('Update Aura to v2.5 to open Airtel Xstream Play.');return}
+  if(m.partner){partners.launch(m);return}
   if(NATIVE_APP)location.assign(m.url); // the updated shell intercepts this navigation
   else window.open(m.url,'_blank','noopener,noreferrer');
 }
@@ -1905,7 +1907,7 @@ function searchRender(q){
     var b=document.createElement('div');b.className='c-sub';b.textContent=detail;d.appendChild(b);
     d.onclick=function(){closeSearch();action()};res.appendChild(d);
   }
-  OTT.filter(function(m){return match([m.name,m.provider,m.lang,m.genre,m.type,m.year,m.provider===XSTREAM?'xtreme xstream':''].concat(m.cast||[]),m.type)})
+  OTT.filter(function(m){return match([m.name,m.provider,m.lang,m.genre,m.type,m.year,m.provider===XSTREAM?'xtreme xstream':m.provider==='Prime Video'?'amazon prime video':m.provider==='JioHotstar'?'jio hotstar disney plus':'' ].concat(m.cast||[]),m.type)})
     .sort(function(a,b){return Number(clean(b.name)===needle)-Number(clean(a.name)===needle)})
     .forEach(function(m){
       result(m.name,[m.year,ottInfo(m),m.provider].filter(Boolean).join(' · '),function(){selectOtt(m)});
@@ -2443,13 +2445,17 @@ function favouriteRows(){
 }
 function onDemandRows(){
   var rows=[];
-  [XSTREAM,'Explore movies','Airtel Live TV','ZEE5','Sony LIV'].forEach(function(name){
+  var services=window.partners?partners.names():[];
+  var filter=!TV&&window.partners?partners.filter:'';
+  [XSTREAM].concat(services,['Explore movies','Airtel Live TV','ZEE5','Sony LIV']).forEach(function(name){
+    if(filter&&name!==filter&&!(filter===XSTREAM&&(name==='Explore movies'||name==='Airtel Live TV')))return;
     var entries=OTT.filter(function(m){
       if(m.automatic)return name==='Explore movies';
       return (m.provider===XSTREAM&&m.type==='Live TV'?'Airtel Live TV':m.provider)===name;
     });
     if(entries.length)rows.push({title:name,items:entries,ott:true});
   });
+  if(filter)return rows;
   if(VOD.length)rows.push({title:'Free movies',items:VOD,vod:true});
   if(SERIES.length)rows.push({title:'Free series',items:SERIES,series:true});
   return rows;
@@ -2523,6 +2529,7 @@ function renderTabs(){
 }
 function setHubTab(tab,category){
   if(tab==='jio'&&!jioSignedIn()){openJio();return}
+  if(window.partners&&tab!==hubTab)partners.filter='';
   hubTab=tab;hubFavView=tab==='fav';hubCat=category||'ALL';hubLang='ALL';hubLimit=48;
   renderHubRows();document.getElementById('main').scrollTop=0;
 }
@@ -2571,6 +2578,7 @@ function renderHubRows(){
   var rows=browse?channelRows():hubFavView?favouriteRows():
     hubTab==='ott'?onDemandRows():homeRowDefs(10);
   rc.textContent='';
+  if(hubTab==='ott'&&!hubFavView&&window.partners)partners.filters(rc);
   if(hubTab==='ott'&&OTT.length&&needsXstreamUpdate){
     var note=document.createElement('p');note.className='ott-note';
     note.textContent=needsXstreamUpdate?'Update Aura to v2.5 to open Airtel titles.':'Partner titles open in their app or website.';
@@ -2580,7 +2588,7 @@ function renderHubRows(){
     var sec=document.createElement('section');sec.className='hrow'+(row.grid?' grid':hubTab==='ott'?' on-demand':'');sec.dataset.title=row.title;
     var h=document.createElement('h2');h.className='hrow-h';h.textContent=row.title;sec.appendChild(h);
     if(row.ott&&row.items.some(function(m){return m.type!=='Live TV'}))sec.classList.add('films');
-    if(row.ott&&!hubFavView&&row.title!=='Explore movies')h.insertAdjacentHTML('beforeend','<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg>');
+    if(row.ott&&!hubFavView&&window.partners)partners.heading(h,row.title);
     if(row.ott&&!hubFavView&&row.items.length>6){
       var expand=document.createElement('button');expand.className='see-all';
       expand.textContent='See all '+row.items.length;expand.setAttribute('aria-expanded','false');

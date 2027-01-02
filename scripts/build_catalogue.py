@@ -166,6 +166,16 @@ def main():
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     records = {m['id']:m for m in old.get('titles', [])}
     seeds = [{**records.get(s['id'],{}), **s} for s in SEEDS]
+    # Keep partner URLs separate. Only enrich curated titles by exact IMDb ID.
+    groups = json.loads((ROOT / 'webstb/partners/partners.json').read_text())
+    known = {m['id'] for m in seeds}
+    for group in groups:
+        for title in group['titles']:
+            ident = title['id']
+            if ident not in known and ID.fullmatch(ident):
+                seed = {k:title[k] for k in ('name','year','id','cast','type')}
+                seeds.append({**records.get(ident,{}), **seed})
+                known.add(ident)
     prior = {m['url']:m for m in old.get('movies', [])}
     curated = (ROOT / 'webstb/ott.js').read_text()
     seen = set(re.findall(r'url:"([^"]+)"', curated))

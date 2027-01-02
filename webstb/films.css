@@ -67,3 +67,14 @@ html.tv .film-sheet button,html.tv .film-cast,html.tv .film-stats{font-size:18px
 #hub .film-tile .ott-art:not(:has(img)){background:linear-gradient(145deg,#592c46,#251c36)}
 .film-url{display:block;width:100%;margin-top:10px;border:1px solid #ffffff30;border-radius:8px;padding:10px;color:white;background:#17141e;font-size:14px;user-select:text;-webkit-user-select:text}
 #film-panel button[hidden]{display:none}
+
+/* Keep provider navigation compact and leave room for the posters on phones. */
+.partner-filters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:14px var(--gutter) 6px;position:relative;scroll-padding-inline:var(--gutter)}
+.partner-filters::-webkit-scrollbar{display:none}
+.partner-filters button,.service-link{cursor:pointer;font:600 14px/1.2 system-ui;letter-spacing:0;white-space:nowrap}
+.partner-filters button{color:#dfdae4;background:#ffffff09;border:1px solid #ffffff1a;border-radius:22px;padding:0 16px;min-height:40px}
+.partner-filters [aria-pressed=true]{background:#f4eef4;color:#211622;border-color:transparent}
+.partner-filters button:focus-visible,.service-link:focus-visible{outline:2px solid #ffafc5;outline-offset:2px}
+.service-link{border:0;background:transparent;color:#ffb4c6;margin-left:auto;padding:8px 0 8px 10px;min-height:40px}
+.film-actions .alternate{width:100%}
+#hub .partner-filters+.hrow{margin-top:12px}

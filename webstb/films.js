@@ -1,3 +1,76 @@
+// Only public pages from the curated catalogue can leave Aura.
+var partners=(function(){
+  var rules={
+    'Netflix':[/^https:\/\/www\.netflix\.com\/in\/title\/\d{8}$/,'https://www.netflix.com/in/'],
+    'Prime Video':[/^https:\/\/www\.primevideo\.com\/detail\/[A-Z0-9]{26}$/,'https://www.primevideo.com/'],
+    'JioHotstar':[/^https:\/\/www\.hotstar\.com\/in\/movies\/[a-z0-9-]+\/\d{10}$/,'https://www.hotstar.com/in'],
+    'Sun NXT':[/^https:\/\/www\.sunnxt\.com\/[a-z]+-movie-[a-z0-9-]+\/detail\/\d+$/,'https://www.sunnxt.com/'],
+    'Aha':[/^https:\/\/www\.aha\.video\/movies?\/[a-z0-9-]+$/,'https://www.aha.video/']
+  };
+  var homes=new Map(),approved=new Map();
+  function read(groups){
+    var rows=[];
+    if(!Array.isArray(groups))return rows;
+    groups.forEach(function(g){
+      if(!g||!Object.prototype.hasOwnProperty.call(rules,g.name)||!Array.isArray(g.titles))return;
+      var rule=rules[g.name];
+      if(g.url!==rule[1]||homes.has(g.name))return;
+      var home={provider:g.name,url:g.url,partner:true};
+      g.titles.forEach(function(row){
+        if(!row||typeof row.name!=='string'||!row.name||typeof row.lang!=='string'||typeof row.url!=='string'||
+          !/^tt\d{7,10}$/.test(row.id)||!rule[0].test(row.url)||approved.has(row.url)||
+          ['Movie','Series'].indexOf(row.type)<0)return;
+        var item={provider:g.name,url:row.url,partner:true,name:row.name,lang:row.lang,
+          type:row.type,id:row.id,cast:row.cast,year:row.year};
+        approved.set(row.url,g.name);rows.push(item);
+      });
+      if(rows.some(function(m){return m.provider===g.name})){
+        homes.set(g.name,home);approved.set(home.url,g.name);
+      }
+    });
+    return rows;
+  }
+  function valid(m){return !!m&&approved.has(m.url)&&approved.get(m.url)===m.provider}
+  function names(){return Array.from(homes.keys())}
+  function copyOnly(){return NATIVE_APP&&!(window.AuraPartners&&typeof window.AuraPartners.postMessage==='function')}
+  function launch(m){
+    if(!valid(m))return;
+    if(!NATIVE_APP){window.open(m.url,'_blank','noopener,noreferrer');return}
+    if(!copyOnly()){window.AuraPartners.postMessage(m.url);return}
+    function manual(){window.prompt('Copy this '+m.provider+' link',m.url)}
+    try{navigator.clipboard.writeText(m.url).then(function(){toast(m.provider+' link copied')},manual)}
+    catch(e){manual()}
+  }
+  function filters(container){
+    if(!homes.size)return;
+    var bar=document.createElement('div');
+    bar.className='partner-filters';bar.setAttribute('role','group');bar.setAttribute('aria-label','Filter by service');
+    [''].concat(names(),[XSTREAM,'ZEE5','Sony LIV']).forEach(function(name){
+      var b=document.createElement('button');
+      b.textContent=name===XSTREAM?'Airtel':name||'All';
+      b.setAttribute('aria-pressed',String(partners.filter===name));
+      b.onclick=function(){
+        if(partners.filter===name)return;
+        partners.filter=name;renderHubRows();
+        var active=container.querySelector('.partner-filters [aria-pressed=true]');
+        active.focus({preventScroll:true});active.scrollIntoView({block:'nearest',inline:'nearest'});
+      };
+      bar.appendChild(b);
+    });
+    container.appendChild(bar);
+    var selected=bar.querySelector('[aria-pressed=true]');
+    if(selected)bar.scrollLeft=Math.max(0,selected.offsetLeft-bar.offsetLeft-30);
+  }
+  function heading(h,name){
+    if(!homes.has(name))return;
+    var link=document.createElement('button');
+    link.className='service-link';link.textContent=copyOnly()?'Copy link':'Open';
+    link.setAttribute('aria-label',(copyOnly()?'Copy link for ':'Open ')+name+' home');
+    link.onclick=function(){launch(homes.get(name))};h.appendChild(link);
+  }
+  return {read:read,valid:valid,launch:launch,names:names,filter:'',filters:filters,heading:heading,copyOnly:copyOnly};
+})();
+
 // The catalogue contains partner pages only. No Watchmode credentials in the browser.
 var films = (function(){
   var panel, previous, active, dirty, initial, mounted=false;
@@ -26,12 +99,19 @@ var films = (function(){
       if(!m.trailer&&trailer(w.trailer)){m.trailer=w.trailer;m.watchmode=true}
     }
   }
-  function merge(data,extras){
-    if(!data||!Array.isArray(data.titles)||!Array.isArray(data.movies)||!initial.length)return;
+  function merge(data,extras,groups){
+    var fresh=partners.read(groups);
+    if(!data||!Array.isArray(data.titles)||!Array.isArray(data.movies))data={titles:[],movies:[]};
+    if(!initial.length)return;
     var base=new Map(data.titles.filter(Boolean).map(function(t){return [t.name,t]}));
     var seen=new Set(initial.map(function(m){return m.url}));
     initial.forEach(function(m){if(m.type!=='Live TV'&&base.has(m.name))metadata(m,base.get(m.name),extras)});
-    var fresh=[];
+    var details=new Map(data.titles.filter(Boolean).map(function(t){return [t.id,t]}));
+    fresh.forEach(function(m){
+      var entry=details.get(m.id)||m;
+      metadata(m,entry,extras);
+      if(!m.poster)m.poster='https://images.metahub.space/poster/medium/'+m.id+'/img';
+    });
     data.movies.slice(0,100).forEach(function(row){
       if(!row||row.type!=='Movie'||row.provider!==XSTREAM||!validOtt(row)||seen.has(row.url)||
          typeof row.name!=='string'||row.name.length>90||typeof row.lang!=='string')return;
@@ -48,7 +128,7 @@ var films = (function(){
     initial=OTT.slice();mounted=true;
     if(!initial.length)return;
     function json(path){return fetch(path,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
-    Promise.all([json('catalogue.json'),json('watchmode.json')]).then(function(pair){merge(pair[0],pair[1]||{})});
+    Promise.all([json('catalogue.json'),json('watchmode.json'),json('partners/partners.json')]).then(function(pair){merge(pair[0],pair[1]||{},pair[2])});
   }
   function poster(box,m,large){
     var options=[m.poster,m.art].filter(Boolean);
@@ -104,8 +184,16 @@ var films = (function(){
     }
     var actions=node('div','film-actions');body.appendChild(actions);
     function action(label,cls,fn){var button=node('button',cls,label);button.onclick=fn;actions.appendChild(button);return button}
-    var watch=action('Open on '+m.provider,'primary',function(){openOtt(m)});
+    function serviceButton(item,cls){
+      var label=(item.partner&&partners.copyOnly()?'Copy link for ':'Open on ')+item.provider;
+      return action(label,cls,function(){openOtt(item)});
+    }
+    var watch=serviceButton(m,'primary');
+    if(m.id)OTT.filter(function(other){
+      return other.id===m.id&&other.provider!==m.provider&&(m.partner||other.partner);
+    }).forEach(function(other){serviceButton(other,'alternate')});
     if(m.provider===XSTREAM&&needsXstreamUpdate){watch.disabled=true;watch.textContent='Update Aura to v2.5 or later to watch'}
+    if(m.partner&&partners.copyOnly())body.appendChild(node('p','film-credit','Paste the link into a browser or find this title in '+m.provider+'.'));
 
     if(trailer(m.trailer)){
       var url='https://www.youtube.com/watch?v='+m.trailer;
