@@ -33,9 +33,32 @@ var partners=(function(){
   function valid(m){return !!m&&approved.has(m.url)&&approved.get(m.url)===m.provider}
   function names(){return Array.from(homes.keys())}
   function copyOnly(){return NATIVE_APP&&!(window.AuraPartners&&typeof window.AuraPartners.postMessage==='function')}
+  // Store only the user's choice of app or browser. Sign-in status belongs to the provider.
+  var browserChoices=new Set();
+  try{browserChoices=new Set(JSON.parse(localStorage.getItem('aura_provider_tabs')||'[]'))}catch(e){}
+  function hasTabs(){return !!(NATIVE_APP&&!TV&&window.AuraProviderBrowser&&typeof window.AuraProviderBrowser.postMessage==='function')}
+  function inBrowser(name){return hasTabs()&&browserChoices.has(name)}
+  function account(name,useBrowser){
+    var m=homes.get(name);
+    if(!m||!valid(m))return;
+    if(!NATIVE_APP){
+      var login=m.url;
+      if(name==='Netflix')login='https://www.netflix.com/login';
+      if(name==='Prime Video')login='https://www.primevideo.com/auth-redirect?returnUrl=%2F%3Fref_%3Datv_unknown&signin=1';
+      window.open(login,'_blank','noopener,noreferrer');
+      return;
+    }
+    if(hasTabs()){
+      if(useBrowser)browserChoices.add(name);else browserChoices.delete(name);
+      try{localStorage.setItem('aura_provider_tabs',JSON.stringify(Array.from(browserChoices)))}catch(e){}
+    }
+    if(inBrowser(name)){window.AuraProviderBrowser.postMessage('signin:'+m.url);return}
+    launch(m);
+  }
   function launch(m){
     if(!valid(m))return;
     if(!NATIVE_APP){window.open(m.url,'_blank','noopener,noreferrer');return}
+    if(inBrowser(m.provider)){window.AuraProviderBrowser.postMessage(m.url);return}
     if(!copyOnly()){window.AuraPartners.postMessage(m.url);return}
     function manual(){window.prompt('Copy this '+m.provider+' link',m.url)}
     try{navigator.clipboard.writeText(m.url).then(function(){toast(m.provider+' link copied')},manual)}
@@ -45,6 +68,9 @@ var partners=(function(){
     if(!homes.size)return;
     var bar=document.createElement('div');
     bar.className='partner-filters';bar.setAttribute('role','group');bar.setAttribute('aria-label','Filter by service');
+    var signIn=document.createElement('button');
+    signIn.className='partner-login';signIn.textContent='Sign in';signIn.setAttribute('aria-haspopup','dialog');
+    signIn.onclick=films.accounts;bar.appendChild(signIn);
     [''].concat(names(),[XSTREAM,'ZEE5','Sony LIV']).forEach(function(name){
       var b=document.createElement('button');
       b.textContent=name===XSTREAM?'Airtel':name||'All';
@@ -59,7 +85,7 @@ var partners=(function(){
     });
     container.appendChild(bar);
     var selected=bar.querySelector('[aria-pressed=true]');
-    if(selected)bar.scrollLeft=Math.max(0,selected.offsetLeft-bar.offsetLeft-30);
+    if(partners.filter&&selected)bar.scrollLeft=Math.max(0,selected.offsetLeft-bar.offsetLeft-30);
   }
   function heading(h,name){
     if(!homes.has(name))return;
@@ -68,7 +94,7 @@ var partners=(function(){
     link.setAttribute('aria-label',(copyOnly()?'Copy link for ':'Open ')+name+' home');
     link.onclick=function(){launch(homes.get(name))};h.appendChild(link);
   }
-  return {read:read,valid:valid,launch:launch,names:names,filter:'',filters:filters,heading:heading,copyOnly:copyOnly};
+  return {domain:function(name){return new URL(homes.get(name).url).hostname.replace(/^www[.]/,'')},account:account,hasTabs:hasTabs,inBrowser:inBrowser,read:read,valid:valid,launch:launch,names:names,filter:'',filters:filters,heading:heading,copyOnly:copyOnly};
 })();
 
 // The catalogue contains partner pages only. No Watchmode credentials in the browser.
@@ -159,8 +185,7 @@ var films = (function(){
   function outside(url){
     window.open(url,'_blank','noopener,noreferrer');
   }
-  function open(m){
-    if(m.type==='Live TV'){openOtt(m);return}
+  function begin(m){
     if(!panel){
       panel=node('div','');panel.id='film-panel';panel.setAttribute('role','dialog');
       panel.setAttribute('aria-labelledby','film-title');panel.setAttribute('aria-modal','true');
@@ -169,6 +194,44 @@ var films = (function(){
     }
     active=m;previous=document.activeElement;dirty=false;
     panel.textContent='';panel.hidden=false;panel.scrollTop=0;
+  }
+  function accounts(){
+    if(!partners.names().length)return;
+    begin({accounts:true});
+    var box=node('div','film-sheet provider-sheet'),title=node('h2','','Sign in to a service');
+    title.id='film-title';box.appendChild(title);panel.appendChild(box);
+    var hint=partners.copyOnly()?'Copy a service link, then sign in using your browser.':
+      partners.hasTabs()?'Choose where to sign in and open titles for each service.':
+      NATIVE_APP?'Choose a service and sign in through its app or website.':
+      'Choose a service. Sign in on its website, then return to Aura.';
+    box.appendChild(node('p','account-intro',hint));
+    var browser=partners.hasTabs();
+    if(partners.hasTabs()){
+      var mode=node('div','account-mode');
+      var web=node('button','','Browser'),app=node('button','','App');
+      function choose(on){
+        browser=on;web.setAttribute('aria-pressed',String(on));app.setAttribute('aria-pressed',String(!on));
+      }
+      web.onclick=function(){choose(true)};app.onclick=function(){choose(false)};
+      mode.appendChild(web);mode.appendChild(app);box.appendChild(mode);choose(true);
+    }
+    partners.names().forEach(function(name){
+      var link=node('button','account-row'),text=node('span',''),nameNode=node('b','',name);
+      text.appendChild(nameNode);
+      text.appendChild(node('small','',partners.domain(name)));
+      var action=node('span','account-action',partners.copyOnly()?'Copy link':'Open');
+      link.setAttribute('aria-label',action.textContent+' · '+name);
+      link.appendChild(text);link.appendChild(action);
+      link.onclick=function(){partners.account(name,browser)};
+      box.appendChild(link);
+    });
+    box.appendChild(node('p','account-privacy','Your sign-in stays with the service. Aura cannot check your subscription or sign you out.'));
+    var close=node('button','film-close','×');close.setAttribute('aria-label','Close sign-in options');close.onclick=hide;box.appendChild(close);
+    box.querySelector('.account-row').focus({preventScroll:true});
+  }
+  function open(m){
+    if(m.type==='Live TV'){openOtt(m);return}
+    begin(m);
     var sheet=node('div','film-sheet'),cover=node('div','film-cover',m.name),body=node('div','film-data');
     poster(cover,m,true);sheet.appendChild(cover);sheet.appendChild(body);panel.appendChild(sheet);
     body.appendChild(node('div','film-service',m.provider));
@@ -186,6 +249,7 @@ var films = (function(){
     function action(label,cls,fn){var button=node('button',cls,label);button.onclick=fn;actions.appendChild(button);return button}
     function serviceButton(item,cls){
       var label=(item.partner&&partners.copyOnly()?'Copy link for ':'Open on ')+item.provider;
+      if(item.partner&&partners.inBrowser(item.provider))label='Open '+item.provider+' in browser';
       return action(label,cls,function(){openOtt(item)});
     }
     var watch=serviceButton(m,'primary');
@@ -237,5 +301,5 @@ var films = (function(){
     }
     e.preventDefault();return true;
   }
-  return {load:load,open:open,hide:hide,key:key,decorate:decorate};
+  return {accounts:accounts,load:load,open:open,hide:hide,key:key,decorate:decorate};
 })();

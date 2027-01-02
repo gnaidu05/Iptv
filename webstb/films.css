@@ -78,3 +78,25 @@ html.tv .film-sheet button,html.tv .film-cast,html.tv .film-stats{font-size:18px
 .service-link{border:0;background:transparent;color:#ffb4c6;margin-left:auto;padding:8px 0 8px 10px;min-height:40px}
 .film-actions .alternate{width:100%}
 #hub .partner-filters+.hrow{margin-top:12px}
+
+.partner-filters .partner-login{color:#ffbbcc;border-color:#ffadbd57;background:#311e2a}
+#film-panel .provider-sheet{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:26px;width:min(460px,100%);background:linear-gradient(150deg,#30212e,#18141e 45%);color:#fff}
+.provider-sheet h2{font:700 23px/1.2 var(--display);letter-spacing:-.03em;margin:0 36px 0 0}
+.account-intro,.account-privacy{font:400 14px/1.45 system-ui;color:#d8d0dc;margin:0 0 8px}
+.account-privacy{font-size:13px;color:#c3b9c8;margin:8px 0 0}
+.provider-sheet .account-row{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;padding:10px 15px;line-height:1.3}
+.account-row b{font:650 16px/1.3 system-ui}
+.account-row small{display:block;font-size:13px;font-weight:400;color:#c8bef0;margin-top:2px}
+.account-action{color:#ffbdc9;font-size:14px}
+.account-mode{display:flex;padding:3px;background:#0004;border-radius:13px;margin-bottom:6px}
+.account-mode button{flex:1;border:0;background:none;color:#ccc1cf}
+.account-mode button[aria-pressed=true]{color:#281729;background:#ffb7c6}
+html.tv #film-panel .provider-sheet{width:min(575px,95vw)}
+html.tv .account-row b{font-size:19px}
+html.tv .account-row small,html.tv .provider-sheet p,html.tv .account-action{font-size:16px}
+@media(max-width:440px),(max-height:670px){
+  #film-panel .provider-sheet{padding:18px;gap:7px}
+  .provider-sheet h2{font-size:21px}
+  .provider-sheet .account-row{padding:8px 12px}
+  .provider-sheet .film-close{top:5px;right:5px}
+}

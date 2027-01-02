@@ -9,6 +9,9 @@ import android.view.ViewGroup;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -23,7 +26,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Official title links only. All sign-in and playback stay in the external app. */
+/** Official title links only. Account pages run in the provider app or a browser-owned tab. */
 public final class PartnerActivity extends MainActivity {
     private static final String ORIGIN = "https://gnaidu05.github.io";
     private WebView connected;
@@ -39,19 +42,54 @@ public final class PartnerActivity extends MainActivity {
         if (links.isEmpty() && !loadTitles()) return;
         WebViewCompat.addWebMessageListener(page, "AuraPartners", Collections.singleton(ORIGIN),
             (view, message, origin, mainFrame, reply) -> {
-                if (!mainFrame || !"https".equals(origin.getScheme()) || !"gnaidu05.github.io".equals(origin.getAuthority())) return;
-                String current = view.getUrl();
-                if (current == null) return;
-                Uri top = Uri.parse(current);
-                if (!"https".equals(top.getScheme()) || !"gnaidu05.github.io".equals(top.getAuthority())) return;
-                String path = top.getEncodedPath();
-                if (!"/Iptv/webstb/".equals(path) && !"/Iptv/webstb/index.html".equals(path)) return;
-                if (message.getType() != androidx.webkit.WebMessageCompat.TYPE_STRING) return;
+                if (!trusted(view, message, origin, mainFrame)) return;
                 String url = message.getData();
                 if (links.containsKey(url)) launchOfficial(url, links.get(url));
-                else Toast.makeText(this, "Update Aura to open this title.", Toast.LENGTH_SHORT).show();
+                else showUpdate();
+            });
+        WebViewCompat.addWebMessageListener(page, "AuraProviderBrowser", Collections.singleton(ORIGIN),
+            (view, message, origin, mainFrame, reply) -> {
+                if (!trusted(view, message, origin, mainFrame)) return;
+                String input = message.getData();
+                if (input == null) return;
+                boolean signIn = input.startsWith("signin:");
+                String url = signIn ? input.substring("signin:".length()) : input;
+                if (!links.containsKey(url)) { showUpdate(); return; }
+                // The only destinations are the bundled public titles and fixed provider pages.
+                String account = url;
+                if (signIn && "https://www.netflix.com/in/".equals(url)) account = "https://www.netflix.com/login";
+                if (signIn && "https://www.primevideo.com/".equals(url)) account =
+                        "https://www.primevideo.com/auth-redirect?returnUrl=%2F%3Fref_%3Datv_unknown&signin=1";
+                openProviderTab(account, url);
             });
         connected = page;
+    }
+
+    private static boolean trusted(WebView view, WebMessageCompat message, Uri origin, boolean mainFrame) {
+        if (!mainFrame || !"https".equals(origin.getScheme()) || !"gnaidu05.github.io".equals(origin.getAuthority())) return false;
+        String current = view.getUrl();
+        if (current == null || message.getType() != WebMessageCompat.TYPE_STRING) return false;
+        Uri top = Uri.parse(current);
+        if (!"https".equals(top.getScheme()) || !"gnaidu05.github.io".equals(top.getAuthority())) return false;
+        String path = top.getEncodedPath();
+        return "/Iptv/webstb/".equals(path) || "/Iptv/webstb/index.html".equals(path);
+    }
+
+    private void showUpdate() {
+        Toast.makeText(this, "Update Aura to open this page.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void openProviderTab(String destination, String fallback) {
+        // Keep the address bar visible. Never pass provider pages to Aura's WebView.
+        String browser = CustomTabsClient.getPackageName(this, Collections.emptyList());
+        if (browser != null) {
+            CustomTabsIntent tab = new CustomTabsIntent.Builder().setShowTitle(true).build();
+            tab.intent.setPackage(browser);
+            tab.intent.setData(Uri.parse(destination));
+            if (openExternal(tab.intent)) return;
+        }
+        // A TV or phone without a Custom Tabs provider can still use the official app.
+        launchOfficial(fallback, links.get(fallback));
     }
 
     private WebView findPage(View view) {

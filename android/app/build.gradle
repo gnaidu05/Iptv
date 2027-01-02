@@ -14,8 +14,8 @@ android {
         // essentially every Android phone and TV still in use.
         minSdk 21
         targetSdk 34
-        versionCode 17
-        versionName "2.6"
+        versionCode 18
+        versionName "2.7"
     }
 
     signingConfigs {
@@ -49,5 +49,6 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
     implementation 'androidx.webkit:webkit:1.10.0'
 }

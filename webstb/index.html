@@ -656,7 +656,7 @@
   #hub .hrow-h .see-all{flex-shrink:0}
   @media(max-width:380px){#hub .on-demand .hrow-h{font-size:17px}}
 </style>
-<link rel="stylesheet" href="films.css?v=30">
+<link rel="stylesheet" href="films.css?v=31">
 </head>
 <body>
 <!-- Aura "morning bloom" logo (reusable symbol) -->
@@ -903,7 +903,7 @@
      up on revalidation. -->
 <script src="channels.js"></script>
 <script src="ott.js?v=25"></script>
-<script src="films.js?v=30"></script>
+<script src="films.js?v=31"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -2128,6 +2128,7 @@ function buildTVHome(){
   host.innerHTML='<div id="tvbar"><span class="brand">Aura</span>'+
     '<button class="tvbtn" data-act="browse">'+(tvBrowse?'Home':'Live TV')+'</button>'+
     '<button class="tvbtn" data-act="ott">'+(tvOtt?'Home':'OTT')+'</button>'+
+    (tvOtt&&window.films&&films.accounts&&partners.names().length?'<button class="tvbtn" data-act="accounts">Sign in</button>':'')+
     '<button class="tvbtn" data-act="search">Search</button>'+
     '<button class="tvbtn'+(tvFavView?' on':'')+'" data-act="favs">Favourites</button>'+
     '<button class="tvbtn" data-act="settings">Settings</button>'+
@@ -2198,7 +2199,7 @@ function tvFocus(r,i){
   track.parentNode.scrollIntoView({block:'center',behavior:'auto'});
   var c=tvRows[r].items[i]; if(!inPlayer&&c&&c.num!=null)currentNum=c.num;
 }
-function tvBarAct(a){ if(a==='browse'||a==='ott'){tvFavView=false;tvOtt=a==='ott'&&!tvOtt;tvBrowse=a==='browse'&&!tvBrowse;tvRow=0;buildTVHome()}else if(a==='search')openSearch(); else if(a==='settings')openHelp(); else if(a==='favs')toggleTVFavView(); }
+function tvBarAct(a){ if(a==='accounts'){films.accounts();return} if(a==='browse'||a==='ott'){tvFavView=false;tvOtt=a==='ott'&&!tvOtt;tvBrowse=a==='browse'&&!tvBrowse;tvRow=0;buildTVHome()}else if(a==='search')openSearch(); else if(a==='settings')openHelp(); else if(a==='favs')toggleTVFavView(); }
 function toggleTVFavView(){
   tvBrowse=false;tvOtt=false;tvFavView=!tvFavView;
   tvRow=0; buildTVHome();        // rebuilds rows + focuses the first tile (rails)
