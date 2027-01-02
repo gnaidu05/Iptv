@@ -996,15 +996,11 @@ function jioLoadChannels(){
 }
 // Resolve + play a Jio channel (called from playChannel when c.jio).
 function jioResolve(c){ return jioPost('/jio/play',{channelId:c.jioId,accessToken:JIO.accessToken,ssoToken:JIO.ssoToken,crm:JIO.crm,uniqueId:JIO.uniqueId,deviceId:JIO.deviceId}); }
-/* ---- Sign-in UI (shared by Jio + Airtel) ---- */
-var jioNum='', authProvider='jio';
-function openAuth(provider){ authProvider=provider||'jio'; var e=document.getElementById('jio'); if(!e)return;
-  var lbl=e.querySelector('.jio-logo b'); if(lbl)lbl.textContent=(authProvider==='atv')?'Sign in with Airtel':'Sign in with Jio';
-  var h=document.querySelector('#jioStep1 .jio-sub'); if(h)h.textContent=(authProvider==='atv')
-    ? 'Use the Airtel number on your subscription — we’ll text you a one-time code. Your sign-in stays on this device.'
-    : 'Use the Jio number on your subscription — we’ll text you a one-time code. Your number and sign-in stay on this device.';
+/* ---- Jio sign-in UI ---- */
+var jioNum='';
+function openAuth(){ var e=document.getElementById('jio'); if(!e)return;
   jioShowStep(1); e.classList.add('show'); setTimeout(function(){var i=document.getElementById('jioNum');if(i)i.focus()},100); }
-function openJio(){ openAuth('jio'); }
+function openJio(){ openAuth(); }
 function closeJio(){ var e=document.getElementById('jio'); if(e)e.classList.remove('show'); }
 function jioShowStep(n){ var s1=document.getElementById('jioStep1'),s2=document.getElementById('jioStep2');
   if(s1)s1.style.display=n===1?'':'none'; if(s2)s2.style.display=n===2?'':'none';
@@ -1017,22 +1013,20 @@ function jioMsg(id,txt,ok){ var m=document.getElementById(id); if(m){m.textConte
   on('jioSend',function(){
     var v=(document.getElementById('jioNum').value||'').replace(/\D/g,'');
     if(v.length!==10){ jioMsg('jioMsg1','Enter a 10-digit mobile number.'); return; }
-    var atv=(authProvider==='atv');
-    jioNum=atv?v:('+91'+v);   // Jio expects +91…; Airtel uses the bare 10-digit msisdn
+    jioNum='+91'+v;
     var b=document.getElementById('jioSend'); b.disabled=true; b.textContent='Sending…';
-    (atv?atvSendOtp:jioSendOtp)(jioNum).then(function(d){ b.disabled=false; b.textContent='Send OTP';
-      if(d&&d.ok){ var e=document.getElementById('jioNumEcho'); if(e)e.textContent=(atv?'+91 ':'')+ (atv?v:jioNum); jioShowStep(2); setTimeout(function(){var i=document.getElementById('jioOtp');if(i)i.focus()},100); }
-      else jioMsg('jioMsg1',((d&&d.error)||'Couldn’t send the code. Check the number and try again.')+((d&&d.sent)?(' ['+d.sent+']'):'')); })
-    .catch(function(){ b.disabled=false; b.textContent='Send OTP'; jioMsg('jioMsg1','Network error — the proxy may not be deployed yet.'); });
+    jioSendOtp(jioNum).then(function(d){ b.disabled=false; b.textContent='Send OTP';
+      if(d&&d.ok){ var e=document.getElementById('jioNumEcho'); if(e)e.textContent=jioNum; jioShowStep(2); setTimeout(function(){var i=document.getElementById('jioOtp');if(i)i.focus()},100); }
+      else jioMsg('jioMsg1',(d&&d.error)||'Couldn’t send the code. Check the number and try again.'); })
+    .catch(function(){ b.disabled=false; b.textContent='Send OTP'; jioMsg('jioMsg1','Network error — try again in a moment.'); });
   });
   on('jioVerifyBtn',function(){
     var otp=(document.getElementById('jioOtp').value||'').replace(/\D/g,'');
     if(otp.length<4){ jioMsg('jioMsg2','Enter the code from the SMS.'); return; }
-    var atv=(authProvider==='atv'), nm=atv?'Airtel':'Jio';
     var b=document.getElementById('jioVerifyBtn'); b.disabled=true; b.textContent='Signing in…';
-    (atv?atvVerify:jioVerify)(jioNum,otp).then(function(d){ b.disabled=false; b.textContent='Verify & sign in';
+    jioVerify(jioNum,otp).then(function(d){ b.disabled=false; b.textContent='Verify & sign in';
       if(d&&d.ok){ jioMsg('jioMsg2','Signed in — loading your channels…',true);
-        (atv?atvLoadChannels:jioLoadChannels)().then(function(list){ closeJio(); if(!atv&&!TV)setHubTab('jio'); else if(TV&&!atv){tvJio=true;tvRow=0;buildTVHome();} else refreshHome(); toast(nm+': '+list.length+' channels added'); })
+        jioLoadChannels().then(function(list){ closeJio(); if(!TV)setHubTab('jio'); else {tvJio=true;tvRow=0;buildTVHome();} toast('Jio: '+list.length+' channels added'); })
           .catch(function(){ closeJio(); toast('Signed in, but channel list failed — try again'); }); }
       else jioMsg('jioMsg2',(d&&d.error)||'Invalid code. Try again.'); })
     .catch(function(){ b.disabled=false; b.textContent='Verify & sign in'; jioMsg('jioMsg2','Network error — try again.'); });
@@ -1041,40 +1035,6 @@ function jioMsg(id,txt,ok){ var m=document.getElementById(id); if(m){m.textConte
 // On boot, if already signed in, pull the viewer's Jio channels in.
 function jioBootLoad(){ if(jioSignedIn()){ jioLoadChannels().then(function(){try{refreshHome()}catch(e){}}).catch(function(){}); } }
 
-/* ---------- Airtel Xstream: the viewer signs in with their own Airtel number ----
-   Same shape as Jio. Non-DRM channels play on-device; Airtel only issues DRM
-   licences to its own set-top client, so DRM channels are reported, not played. */
-var ATV=(function(){ var s={}; try{s=JSON.parse(localStorage.getItem('atv_auth')||'{}')}catch(e){}
-  if(!s||typeof s!=='object')s={};
-  if(!s.did){ try{ s.did=[].map.call(crypto.getRandomValues(new Uint8Array(16)),function(b){return('0'+b.toString(16)).slice(-2)}).join(''); }catch(e){ s.did=String(Date.now()); } }
-  return s; })();
-var ATV_CH=[];
-function atvSignedIn(){ return !!(ATV&&ATV.uid&&ATV.token); }
-function atvSave(){ try{localStorage.setItem('atv_auth',JSON.stringify(ATV))}catch(e){} }
-function atvPost(path,body){ return fetch(PROXY+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.json()}); }
-function atvSendOtp(num){ return atvPost('/airtel/otp',{number:num,did:ATV.did}).then(function(d){
-  if(d&&d.ok){ ATV.duid=d.duid; ATV.dtoken=d.dtoken; }   // device session for verify
-  return d; }); }
-function atvVerify(num,otp){ return atvPost('/airtel/verify',{number:num,otp:otp,did:ATV.did,duid:ATV.duid,dtoken:ATV.dtoken}).then(function(d){
-  if(d&&d.ok){ ATV.uid=d.uid;ATV.token=d.token;ATV.authToken=d.authToken;ATV.circle=d.circle;ATV.lang=d.lang;ATV.cp=d.cp; atvSave(); } return d; }); }
-function atvLogout(){ var did=ATV.did; ATV={did:did}; atvSave(); ATV_CH=[]; }
-var ATV_LANG={hi:'Hindi',en:'English',ta:'Tamil',te:'Telugu',kn:'Kannada',ml:'Malayalam',bn:'Bengali',mr:'Marathi',gu:'Gujarati',pa:'Punjabi',or:'Odia',bh:'Bhojpuri',ur:'Urdu',as:'Assamese',ne:'Nepali'};
-function atvMap(list){ return (list||[]).map(function(c){
-  var img=c.imgs||c.images||{};
-  return {
-    num: 800000+(parseInt(c.id,10)||0),
-    name: c.title||c.name||'Channel',
-    logo: img.LOGO||img.logo||img.PORTRAIT||'',
-    group: c.genre||c.category||(c.categories&&c.categories[0])||'Entertainment',
-    lang: ATV_LANG[(c.lang||'').toLowerCase()]||'Other',
-    hd: c.hd?1:0, atv:1, atvId:String(c.id),
-  }; }); }
-function atvLoadChannels(){ return atvPost('/airtel/channels',{uid:ATV.uid,token:ATV.token,circle:ATV.circle,lang:ATV.lang,did:ATV.did}).then(function(d){
-  var list=(d&&(d.channels||d.result||(d.data&&d.data.channels)||(d.content&&d.content.channels)))||[];
-  ATV_CH=atvMap(list);
-  CH=CH.filter(function(c){return !c.atv}).concat(ATV_CH); DATA.channels=CH; return ATV_CH; }); }
-function atvResolve(c){ return atvPost('/airtel/play',{contentId:c.atvId,uid:ATV.uid,token:ATV.token,authToken:ATV.authToken,circle:ATV.circle,lang:ATV.lang,cp:ATV.cp,did:ATV.did}); }
-function atvBootLoad(){ if(atvSignedIn()){ atvLoadChannels().then(function(){try{refreshHome()}catch(e){}}).catch(function(){}); } }
 /* ---------- non-CORS playback (proxy / native shell) ----------
    Channels flagged px:1 have no CORS headers, so a plain browser can't play
    them. They are shown + played when either:
@@ -1717,24 +1677,6 @@ function playChannel(n,recoveryCount){
 
   // Airtel Xstream channels: resolve via the signed API, then play non-DRM
   // streams on-device. Airtel DRM channels can't play (STB-only licence).
-  if(c.atv){
-    if(!atvSignedIn()){ destroyHls(v);pStatus('nosignal'); var na=document.getElementById('pnosigmsg'); if(na)na.innerHTML='<b>Sign in to Airtel</b> — this channel needs your Airtel account.'; showPbar(true); return; }
-    pStatus('tuning','Tuning <b>'+esc(c.name)+'</b>…'); showPbar(true);
-    var av=document.getElementById('video'); destroyHls(av);
-    var att=tuneTimer=setTimeout(interrupted,20000);
-    atvResolve(c).then(function(d){ clearTimeout(att); if(!isCurrent(session))return;
-      var nm=document.getElementById('pnosigmsg');
-      if(!d||!d.ok){ if(nm)nm.innerHTML='<b>'+esc((d&&d.error)||'Not available')+'</b> — this channel may not be in your Airtel plan.'; pStatus('nosignal'); return; }
-      if(d.type==='drm'||d.type==='dash'){ if(nm)nm.innerHTML='<b>DRM channel</b> — Airtel only issues the licence to its own set-top box, so this one can’t play here.'; pStatus('nosignal'); return; }
-      var aurl=NATIVE_APP?d.url:(PROXY+'/?url='+encodeURIComponent(d.url));
-      tuneTimer=setTimeout(interrupted,15000);
-      tune(av,aurl,null,function(){clearTimeout(tuneTimer);pStatus('off');av.play().then(remember).catch(playbackError)},function(kind){
-        clearTimeout(tuneTimer);
-        if(kind==='stream'){interrupted();return}
-        destroyHls(av);if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Airtel channel.'; pStatus('nosignal'); });
-    }).catch(function(){ clearTimeout(att); interrupted(); });
-    return;
-  }
 
   // If a channel fails to tune directly, retry once through the proxy (it adds
   // CORS and a neutral Referer, which fixes many CDN blocks). px channels whose
@@ -2680,7 +2622,7 @@ function hubClean(n){ return (n||'').replace(/\s*\(.*?\)\s*/,' ').trim(); }
 function hubHue(c){ var s=(c.name||'')+c.num,h=0; for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360; return h; }
 function hubArtBg(c){ var h=hubHue(c); return 'linear-gradient(135deg,hsl('+h+',55%,22%),hsl('+((h+40)%360)+',60%,13%))'; }
 var hubTab=_qs.get('tab')==='ott'?'ott':'home',hubLang='ALL',hubCat='ALL',hubFavView=false,hubPool=[],hubLimit=48;
-function freeChannels(){return CH.filter(function(c){return !c.jio&&!c.atv&&hubPlayable(c)})}
+function freeChannels(){return CH.filter(function(c){return !c.jio&&hubPlayable(c)})}
 function savedChannels(){return CH.filter(function(c){return favs.has(c.num)&&(c.jio||hubPlayable(c))})}
 function favouriteRows(){
   var live=savedChannels(),ott=savedOtt(),rows=[];
@@ -2731,7 +2673,6 @@ function homeRowDefs(cap){
   }
   if(window.cinema)cinema.shelves(rows,cap);
   if(JIO_CH.length)add('JioTV',JIO_CH,'jio');
-  if(ATV_CH.length)add('Airtel',ATV_CH,'Airtel');
   [['News','Live news'],['Movies','Movie channels'],['Sports','Sports'],['Entertainment','Entertainment']].forEach(function(pair){
     add(pair[1],all.filter(function(c){return catOf(c)===pair[0]}),pair[0]);
   });
@@ -2742,7 +2683,6 @@ function tvDirectory(){
   var channels=freeChannels(),groups={},rows=[];
   function add(title,items){if(items.length)rows.push({title:title,items:items})}
   add('JioTV',JIO_CH);
-  add('Airtel',ATV_CH);
   add('DD Free Dish',channels.filter(function(c){return c.fd}));
   channels.forEach(function(c){var key=c.lang||'Other';(groups[key]||(groups[key]=[])).push(c)});
   LANG_ORDER.concat(Object.keys(groups).filter(function(k){return LANG_ORDER.indexOf(k)<0}).sort()).forEach(function(k){
@@ -2795,16 +2735,15 @@ function fillOptions(id,defaultLabel,options,value){
   select.value=value;
 }
 function channelRows(){
-  var source=hubTab==='jio'?JIO_CH:freeChannels().concat(ATV_CH);
+  var source=hubTab==='jio'?JIO_CH:freeChannels();
   var langs=Array.from(new Set(source.map(function(c){return c.lang||'Other'}))).sort();
   var categories=Array.from(new Set(source.map(catOf))).sort();
   if(source.some(function(c){return c.fd}))categories.unshift('DD Free Dish');
-  if(hubTab==='free'&&ATV_CH.length)categories.unshift('Airtel');
   fillOptions('chooseLang','All languages',langs,hubLang);
   fillOptions('chooseCat','All categories',categories,hubCat);
   hubPool=source.filter(function(c){
     return (hubLang==='ALL'||(c.lang||'Other')===hubLang)&&
-      (hubCat==='ALL'||(hubCat==='DD Free Dish'?c.fd:hubCat==='Airtel'?c.atv:catOf(c)===hubCat));
+      (hubCat==='ALL'||(hubCat==='DD Free Dish'?c.fd:catOf(c)===hubCat));
   });
   var label=hubCat==='ALL'?(hubTab==='jio'?'JioTV':'All channels'):hubCat;
   return [{title:label,items:hubPool.slice(0,hubLimit),grid:true}];
@@ -2973,7 +2912,6 @@ function finish(){
   function extras(){
     if(window.films)films.load();
     jioBootLoad();
-    atvBootLoad();
     if(TV)setTimeout(loadEPG,2500);else loadEPG();
   }
   // Draw a usable Home before asking for optional network data.
