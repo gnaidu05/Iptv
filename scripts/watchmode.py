@@ -83,7 +83,10 @@ def main():
                 time.sleep(1)
             calls+=1
             try:
-                payload=fetch("https://api.watchmode.com/v1/title/"+ident+"/details/?append_to_response=cast-crew",key)
+                url = "https://api.watchmode.com/v1/title/" + ident + "/details/"
+                if not wanted[ident].get("cast"):
+                    url += "?append_to_response=cast-crew"
+                payload=fetch(url,key)
                 record=extract(payload,ident,now)
                 if record:
                     cache[ident]=record
@@ -103,6 +106,10 @@ def main():
         raise ValueError('Unexpected Watchmode response')
     out.write_text(body)
     print("Watchmode requests:",calls,"• Records:",sum(len(m)>1 for m in cache.values()))
+    for field in ("rating", "trailer", "cast"):
+        added = [wanted[i]["name"] for i, item in cache.items()
+                 if item.get(field) and not wanted[i].get(field)]
+        print("Watchmode added",field,len(added),"•",", ".join(added[:3]))
 
 if __name__=='__main__':
     main()
