@@ -35,10 +35,17 @@ jobs:
         run: python3 scripts/watchmode.py
 
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
+          name: aura-pages-${{ github.run_attempt }}
           path: .
+
+      # Allow the Actions artifact service to index this attempt before Pages lists it.
+      - name: Wait for site package to become visible
+        run: sleep 12
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: aura-pages-${{ github.run_attempt }}
