@@ -48,6 +48,28 @@ public class MainActivity extends Activity {
     private static final String HOST = "gnaidu05.github.io";
 
     private long createdAt = 0;
+    private TvHome tvHome;
+    private long homeReadyMs;
+    private int navigation;
+
+    // First paint may be just the background. Check for working controls without
+    // waiting for window.onload, which also waits for external artwork.
+    private void checkHome(int id) {
+        if (id != navigation || web == null || tvHome == null || homeReadyMs > 0) return;
+        WebView page = web;
+        page.evaluateJavascript("window.auraHomeReady===true && !!document.querySelector('#tvbar button')", result -> {
+            if (page != web || id != navigation || homeReadyMs > 0) return;
+            if ("true".equals(result)) {
+                homeReadyMs = Math.max(1, since());
+                if (!pageFinished) markLoaded(page);
+                else { summarySent = false; publishSummary(); }
+                ui.postDelayed(tvHome::refreshLater, 5000);
+            } else if (since() < 15000L) {
+                ui.postDelayed(() -> checkHome(id), 350);
+            }
+        });
+    }
+
 
     private void showStatus(String msg) {
         if (status == null) return;
@@ -226,6 +248,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         createdAt = android.os.SystemClock.elapsedRealtime();
         tv = isTelevision();
+        if (tv) tvHome = new TvHome(this, appVersionName(), appUrl().contains("&lite=1"));
         if (tv && android.os.Build.VERSION.SDK_INT >= 30) {
             new Thread(this::readPreviousExit, "AuraExitHistory").start();
         }
@@ -332,6 +355,10 @@ public class MainActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                if (tvHome != null && req.isForMainFrame()) {
+                    WebResourceResponse home = tvHome.intercept(req);
+                    if (home != null) return home;
+                }
                 return proxyIfNeeded(req);
             }
 
@@ -340,6 +367,17 @@ public class MainActivity extends Activity {
                 if (view != web) return;
                 pageFinished = false; hadError = false;
                 startedCount++;
+                if (tvHome != null) {
+                    final int id = ++navigation;
+                    homeReadyMs = 0;
+                    ui.postDelayed(() -> checkHome(id), 250);
+                    ui.postDelayed(() -> {
+                        if (id == navigation && web == view && homeReadyMs == 0 && tvHome.useInstalled()) {
+                            showStatus("Opening the installed Home…");
+                            web.loadUrl(appUrl());
+                        }
+                    }, 8500);
+                }
                 if (tStarted == 0) tStarted = since();
                 showStatus("Loading Aura…");
                 ui.removeCallbacks(watchdog);
@@ -415,16 +453,11 @@ public class MainActivity extends Activity {
         setContentView(root);
         web.requestFocus();
 
-        // After an app update, clear the WebView cache ONCE so the new build
-        // always loads the latest page (a plain install-over otherwise keeps the
-        // old cached HTML). Normal launches keep their cache, so they stay fast.
-        clearCacheOnUpdate();
+        // TV Home is versioned separately. Keep cached artwork across upgrades.
+        if (!tv) clearCacheOnUpdate();
 
-        // Always load the live page fresh. Restoring a saved WebView state across
-        // a process death (common on TV, where the launcher kills backgrounded
-        // apps) could come back as a blank/black screen, and a fresh load also
-        // picks up the latest channel list. Broad configChanges in the manifest
-        // keep rotation/resize from recreating the Activity, so nothing is lost.
+        // Always open the original HTTPS URL for consistent account storage.
+        // TV serves the launch document locally. The phone app uses the live site.
         web.loadUrl(appUrl());
 
         // Keep startup diagnostics local.
@@ -770,6 +803,7 @@ public class MainActivity extends Activity {
         String last = when == 0 ? "" : "\n" + prefs.getString("problem", "") + " · " +
                 java.text.DateFormat.getDateTimeInstance(3, 3).format(new java.util.Date(when));
         String summary = "Aura " + appVersionName() + " · Android " + android.os.Build.VERSION.RELEASE
+                + (tvHome != null && homeReadyMs > 0 ? "\nHome ready · " + homeReadyMs + " ms · " + tvHome.source : "")
                 + last + previousExit;
         summarySent = true;
         web.evaluateJavascript("window.auraStability=" + org.json.JSONObject.quote(summary) +

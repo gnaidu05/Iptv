@@ -39,6 +39,11 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Verify the installed TV Home matches the published bundle
+        run: |
+          python3 scripts/tv_home.py "$RUNNER_TEMP/home.html"
+          unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/tv-home-v1.html | cmp - "$RUNNER_TEMP/home.html"
+
       - name: Rename APK (plus a per-version copy)
         id: apk
         run: |

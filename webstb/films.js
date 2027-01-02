@@ -118,7 +118,9 @@ var films = (function(){
     m.art=imageUrl(row.art)?row.art:'';
     m.cast=actors(row.cast);m.trailer=trailer(row.trailer);m.teaser=row.teaser===true;
     m.score=score(row.rating);m.source='IMDb';m.watchmode=false;
-    var w=m.id&&supplement[m.id];
+    enrich(m,m.id&&supplement[m.id]);
+  }
+  function enrich(m,w){
     if(w&&Number.isInteger(w.at)&&w.at<=Date.now()/1000+3600&&Date.now()/1000-w.at<28*86400){
       if(!m.score&&score(w.rating)){m.score=score(w.rating);m.source='Watchmode';m.watchmode=true}
       if(!m.cast.length&&actors(w.cast).length){m.cast=actors(w.cast);m.watchmode=true}
@@ -150,10 +152,30 @@ var films = (function(){
     if(!TV&&(hubTab==='ott'||hubFavView||(hubTab==='home'&&window.personal)))renderHubRows();
     if(document.getElementById('search').classList.contains('show'))searchRender(document.getElementById('sInput').value);
   }
+  var seeded=false;
+  function seed(){
+    var data=document.getElementById('tvLibrary');
+    if(!data||seeded||!OTT.length)return;
+    try{
+      var local=JSON.parse(data.textContent);
+      initial=OTT.slice();
+      merge(local[0],{},local[1]);
+      seeded=true;
+    }catch(_){seeded=false}finally{data.remove()}
+  }
   function load(){
-    initial=OTT.slice();mounted=true;
+    if(!seeded)initial=OTT.slice();
+    mounted=true;
     if(!initial.length)return;
     function json(path){return fetch(path,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+    if(seeded){
+      // Apply optional metadata in place without rebuilding the focused row.
+      json('watchmode.json').then(function(supplement){
+        if(!supplement)return;
+        OTT.forEach(function(m){if(m.id)enrich(m,supplement[m.id])});
+      });
+      return;
+    }
     Promise.all([json('catalogue.json'),json('watchmode.json'),json('partners/partners.json')]).then(function(pair){merge(pair[0],pair[1]||{},pair[2])});
   }
   function poster(box,m,large){
@@ -304,5 +326,5 @@ var films = (function(){
     }
     e.preventDefault();return true;
   }
-  return {accounts:accounts,load:load,open:open,hide:hide,key:key,decorate:decorate};
+  return {accounts:accounts,seed:seed,load:load,open:open,hide:hide,key:key,decorate:decorate};
 })();

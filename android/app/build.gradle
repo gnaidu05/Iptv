@@ -14,8 +14,8 @@ android {
         // essentially every Android phone and TV still in use.
         minSdk 21
         targetSdk 34
-        versionCode 20
-        versionName "2.9"
+        versionCode 21
+        versionName "2.10"
     }
 
     signingConfigs {
@@ -52,3 +52,18 @@ dependencies {
     implementation 'androidx.browser:browser:1.8.0'
     implementation 'androidx.webkit:webkit:1.10.0'
 }
+
+// Generate the same standalone page as the Pages deployment, without shipping
+// the rest of the website or any environment-specific credentials in the APK.
+def tvAssets = layout.buildDirectory.dir("generated/tvHome")
+def tvBundle = tasks.register("bundleTvHome", Exec) {
+    inputs.file("../../scripts/tv_home.py")
+    inputs.files(fileTree("../../webstb") {
+        include "*.js", "*.css", "index.html", "horizon.svg", "catalogue.json", "partners/partners.json"
+    })
+    def output = tvAssets.get().file("tv-home-v1.html").asFile
+    outputs.file(output)
+    commandLine "python3", "../../scripts/tv_home.py", output.absolutePath
+}
+android.sourceSets.main.assets.srcDir(tvAssets)
+tasks.named("preBuild").configure { dependsOn(tvBundle) }
