@@ -1,0 +1,58 @@
+#help{padding:12px;backdrop-filter:none;background:#05040aab}
+#help .help-card{width:min(510px,100%);padding:0;max-height:calc(100vh - 28px);max-height:min(92dvh,850px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(155deg,#261d2b,#14131b 35%);color:#fff;border:1px solid #ffffff20;box-shadow:0 12px 55px #0009;border-radius:24px}
+#help header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px 12px;flex:none}
+#help h3{font:750 25px var(--display);margin:0;letter-spacing:-.025em}
+#help .settings-body{overflow:auto;overscroll-behavior:contain;padding:0 22px 18px;scroll-padding:12px}
+#help h4{font:650 12px/1.4 system-ui;letter-spacing:.085em;text-transform:uppercase;color:#c6bfcf;margin:15px 0 9px}
+#help h4:first-child{margin-top:4px}
+#help .pref-group{padding:0 14px;background:#ffffff08;border:1px solid #ffffff0e;border-radius:16px}
+#help button,#help summary,#help #tvJioLogin:not([hidden]),#help #personalLaunch:not([hidden]){
+  position:relative;display:flex;align-items:center;justify-content:space-between;margin:0;gap:14px;width:100%;min-height:46px;padding:12px 0;text-align:left;cursor:pointer;
+  color:#fbf9ff;font:600 15px/1.3 system-ui;border:0;border-radius:0;background:none;scroll-margin-block:10px}
+#help button[hidden]{display:none}
+#help summary::-webkit-details-marker{display:none}
+#help #helpClose,#help #checkNow,#help #proxySave{padding:9px 15px;width:auto;min-height:38px;border-radius:99px;color:#20141d;background:#ffb4c4;font-weight:700;font-size:14px}
+#help #checkNow{margin:9px 0 13px}
+#help #checkNow[aria-disabled=true]{opacity:.55}
+#help #personalLaunch span,#help #tvJioLogin:after,#help #serviceAccounts span{font-size:21px;line-height:1;color:#cdc2d5}
+#help #tvJioLogin:after{content:'›'}
+#help .pref-group button+button:before,#help #healthDetails:before{content:'';display:block;position:absolute;inset:0 0 auto;border-top:1px solid #ffffff12}
+#help #healthDetails{position:relative}
+#help small,#help p{display:block;font:400 13px/1.4 system-ui;color:#bcb5c8;margin:4px 0 0}
+#help [role=switch] b,#healthCount{font:650 13px system-ui;color:#c5bccf}
+#help [role=switch] b{flex:none;min-width:48px;text-align:center;padding:6px 10px;border-radius:99px;background:#ffffff14}
+#help [aria-checked=true] b{color:#231320;background:#ffb4c4}
+#help .advanced{padding:4px 0;color:#c8c1d1;font-size:14px}
+#help .advanced summary{color:#ded8e4}
+#help .advanced summary:after{content:'+';font-size:21px}
+#help .advanced[open] summary:after{content:'−'}
+#help #resetCodec{display:block;color:#ffb4c4;padding-top:0}
+.proxy-fields{display:flex;gap:10px;margin:8px 0 12px}
+#proxyInput{flex:1;min-width:0;background:#0d0c12;padding:10px;border-radius:10px;border:1px solid #ffffff24;font:14px system-ui;color:white}
+#healthList{font:400 13px/1.4 system-ui;color:#c0b8cb;padding-bottom:6px}
+#healthList div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+#healthList span:first-child{color:white;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#healthList span+span{flex:none;text-align:right}
+#help :is(button,input,summary):focus-visible,html.tv #help :is(button,input,summary):focus{outline:2px solid #ffb8c7;outline-offset:2px;border-radius:8px}
+html.tv #help .help-card{width:min(600px,93vw)}
+html.tv #help button,html.tv #help summary,html.tv #help #tvJioLogin:not([hidden]),html.tv #help #personalLaunch:not([hidden]){font-size:17px}
+html.tv #help small{font-size:15px}
+@media(max-width:410px){
+ #help .settings-body{padding:0 15px 15px}
+ #help header{padding:13px 15px}
+ #help .pref-group{padding:0 11px}
+ #healthList div{display:block}
+ #healthList span{display:block}
+ #healthList span+span{text-align:left}
+}
+html.lite #aura-profile,html.lite #search,html.lite #jio,html.lite #film-panel,html.tv #search,html.tv #jio,html.tv #film-panel,html.tv #aura-profile{backdrop-filter:none;background:#090810f5}
+html.lite .scene:before{filter:none}
+html.lite .htile-art img{filter:none}
+html.lite .htile,html.lite .hrow-t,html.lite .scene img{transition:none!important}
+html.tv .hrow-t{will-change:auto}
+html.tv .hrow-t:empty{min-height:clamp(120px,15vw,280px)}
+html.tv #help .hint-phone,html:not(.tv) #help .hint-tv{display:none}
+html.tv #help .hint-tv{font-size:13px}
+html.tv #help .settings-body{padding-bottom:12px}
+html.tv #help [role=switch]{padding:10px 0}
+html.tv #help button:focus,html.tv #help summary:focus{border-radius:9px}

@@ -665,6 +665,7 @@
 <link rel="stylesheet" href="films.css?v=31">
 <link rel="stylesheet" href="personal.css?v=5">
 <link rel="stylesheet" href="cinema.css?v=61">
+<link rel="stylesheet" href="settings.css?v=28">
 </head>
 <body>
 <!-- Aura "morning bloom" logo (reusable symbol) -->
@@ -797,23 +798,38 @@
 </div>
 
 <!-- HELP / ABOUT -->
-<div id="help">
-  <div class="help-card">
-    <h3>Settings</h3>
-    <p class="hint-phone">Save a channel with the heart. Find it again in Favourites.</p>
-    <p class="hint-tv">Use the arrows to browse and OK to play. During playback, press OK to select the heart, then OK to save. Press Back to return.</p>
-    <button id="personalLaunch" hidden>For you &amp; sync <span aria-hidden="true">›</span></button>
-    <button type="button" id="tvJioLogin" hidden>Sign in to JioTV</button>
-    <div class="help-row"><button id="resetCodec">Show hidden channels (<span id="codecDeadN">0</span>)</button></div>
-    <details class="advanced"><summary>Advanced settings</summary>
-      <label for="proxyInput">Channel proxy URL</label>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <input id="proxyInput" type="url" inputmode="url" placeholder="https://your-worker.workers.dev" style="flex:1;min-width:0;padding:9px 11px;border-radius:9px;border:1px solid var(--line2);background:var(--card2);color:var(--txt);font-size:13px">
-        <button id="proxySave" style="border:0;border-radius:9px;padding:0 14px;font-weight:700;color:#fff;background:var(--grad);cursor:pointer">Save</button>
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="prefsTitle">
+  <section class="help-card">
+    <header><h3 id="prefsTitle">Settings</h3><button id="helpClose" type="button">Done</button></header>
+    <div class="settings-body">
+      <h4>Library &amp; accounts</h4>
+      <div class="pref-group">
+        <button id="personalLaunch" hidden>For you &amp; sync <span aria-hidden="true">›</span></button>
+        <button id="tvJioLogin" hidden>Sign in to JioTV</button>
+        <button id="serviceAccounts" hidden>Streaming services <span aria-hidden="true">›</span></button>
       </div>
-    </details>
-    <button class="help-close" id="helpClose">Done</button>
-  </div>
+      <h4>Playback on this device</h4>
+      <div class="pref-group">
+        <button role="switch" data-play-pref="auto"><span>Auto recovery<small>Retry an interrupted live channel up to twice.</small></span><b></b></button>
+        <button role="switch" data-play-pref="checks"><span>Automatic channel checks<small>Check public playlists for recent and favourite channels while browsing.</small></span><b></b></button>
+        <button role="switch" data-play-pref="lite" id="lightMode"><span>Light mode<small id="lightNote"></small></span><b></b></button>
+        <details id="healthDetails">
+          <summary>Channel health <span id="healthCount">View</span></summary>
+          <div id="healthList"></div>
+          <small id="checkNote" role="status">Check up to five public playlists. No video is played.</small>
+          <button id="checkNow">Check now</button>
+        </details>
+      </div>
+      <details class="advanced">
+        <summary>Advanced settings</summary>
+        <button id="resetCodec">Restore hidden channels (<span id="codecDeadN">0</span>)</button>
+        <label for="proxyInput">Channel proxy URL</label>
+        <div class="proxy-fields"><input id="proxyInput" type="url" inputmode="url" placeholder="Default proxy"><button id="proxySave">Save</button></div>
+      </details>
+      <p class="hint-phone">Tap the heart on a channel or title to add it to My List.</p>
+      <p class="hint-tv">Use the arrows to move and OK to select. Press Back to close Settings.</p>
+    </div>
+  </section>
 </div>
 
 <!-- PLAYER -->
@@ -916,7 +932,8 @@
 <script src="films.js?v=32"></script>
 <script src="device.js?v=5"></script>
 <script src="personal.js?v=5"></script>
-<script src="cinema.js?v=61"></script>
+<script src="cinema.js?v=62"></script>
+<script src="health.js?v=28"></script>
 <script>
 // hls.js (~1 MB) is only needed to PLAY a stream, so load it on demand the first
 // time a channel is opened — not at boot. This keeps the home screen (channel
@@ -945,6 +962,7 @@ var AURA_T0=(window.performance&&performance.now)?performance.now():Date.now();
    browser (localStorage) and are sent per request. Only channels the viewer's
    own Jio plan includes will play. */
 var JIO=(function(){ var s={}; try{s=JSON.parse(localStorage.getItem('jio_auth')||'{}')}catch(e){}
+  if(!s||typeof s!=='object')s={};
   if(!s.deviceId){ try{ s.deviceId=[].map.call(crypto.getRandomValues(new Uint8Array(8)),function(b){return('0'+b.toString(16)).slice(-2)}).join(''); }catch(e){ s.deviceId=String(Date.now()); } }
   return s; })();
 var JIO_CH=[];
@@ -1026,6 +1044,7 @@ function jioBootLoad(){ if(jioSignedIn()){ jioLoadChannels().then(function(){try
    Same shape as Jio. Non-DRM channels play on-device; Airtel only issues DRM
    licences to its own set-top client, so DRM channels are reported, not played. */
 var ATV=(function(){ var s={}; try{s=JSON.parse(localStorage.getItem('atv_auth')||'{}')}catch(e){}
+  if(!s||typeof s!=='object')s={};
   if(!s.did){ try{ s.did=[].map.call(crypto.getRandomValues(new Uint8Array(16)),function(b){return('0'+b.toString(16)).slice(-2)}).join(''); }catch(e){ s.did=String(Date.now()); } }
   return s; })();
 var ATV_CH=[];
@@ -1138,12 +1157,16 @@ function streamUrl(c){
   if(c&&c.px&&PROXY&&!NATIVE_APP)return PROXY+'/?url='+encodeURIComponent(c.url);
   return c?c.url:'';
 }
-var favs=new Set(JSON.parse(localStorage.getItem('stb_favs')||'[]'));
-var watchHist=JSON.parse(localStorage.getItem('stb_hist')||'[]');
+function storedNumbers(key){
+  try{var list=JSON.parse(localStorage.getItem(key));if(Array.isArray(list))return list.filter(Number.isSafeInteger)}catch(e){}
+  return [];
+}
+var favs=new Set(storedNumbers('stb_favs'));
+var watchHist=storedNumbers('stb_hist').slice(0,8);
 // Channels this specific device's browser couldn't decode (HEVC/HDR on a phone
 // without HEVC support). Remembered per-device so the lineup self-cleans to only
 // the channels that actually play here; cleared from Settings.
-var codecDead=new Set(JSON.parse(localStorage.getItem('stb_codecdead')||'[]'));
+var codecDead=new Set(storedNumbers('stb_codecdead'));
 function markCodecDead(n){ if(codecDead.has(n))return; codecDead.add(n);
   try{localStorage.setItem('stb_codecdead',JSON.stringify([...codecDead]))}catch(e){} }
 var catFilter='ALL', favView=false, hdOnly=false, sortMode=0, query='', langFilter='ALL';
@@ -1295,6 +1318,7 @@ function cols(){var g=getComputedStyle(document.getElementById('grid')).gridTemp
 
 /* ---------- hero ---------- */
 function setHero(n){
+  if(TV)return;
   var c=byNum(n); if(!c)return;
   document.getElementById('heroName').textContent=c.name.replace(/\s*\(.*?\)\s*/,' ').trim();
   document.getElementById('heroCat').textContent=' · '+catOf(c);
@@ -1310,6 +1334,7 @@ function setHero(n){
 
 /* live now/next in the hero + side panel */
 function updateHeroEpg(){
+  if(TV)return;
   var c=byNum(currentNum); if(!c)return;
   var liveEl=document.getElementById('heroLive'), catEl=document.getElementById('heroCat');
   var fill=document.getElementById('liveFill'), meta=document.getElementById('heroMeta');
@@ -1368,6 +1393,7 @@ function renderRecent(){
 
 /* ---------- featured dots ---------- */
 function renderDots(){
+  if(TV)return;
   var feat=(favs.size?[...favs]:CH.slice(0,6).map(function(c){return c.num})).slice(0,6);
   var d=document.getElementById('dots'); d.innerHTML='';
   feat.forEach(function(n,i){var x=document.createElement('i'); if(n===currentNum)x.className='on';
@@ -1377,7 +1403,7 @@ function renderDots(){
 /* ---------- favourites ---------- */
 function toggleFav(n){ if(favs.has(n))favs.delete(n); else favs.add(n);
   if(window.personal)personal.liveFav(n);
-  localStorage.setItem('stb_favs',JSON.stringify([...favs]));
+  try{localStorage.setItem('stb_favs',JSON.stringify([...favs]))}catch(e){}
   render(); renderDots(); syncPFav();
   // Keep the visible saved indicators in sync.
   if(!TV){
@@ -1407,6 +1433,7 @@ function remoteControl(key){
   return true;
 }
 function resetTune(){
+  if(window.health)health.stop();
   clearRemoteControl();
   playSession++;
   clearTimeout(tuneTimer); clearTimeout(jioTimer);
@@ -1428,6 +1455,7 @@ function pStatus(mode,msg){
   if(tuning)text.innerHTML=msg;
   document.querySelectorAll('.ns-actions .remote').forEach(function(el){el.classList.remove('remote')});
   if(failed){
+    if(window.health)health.blocked();
     var v=document.getElementById('video');v.pause();
     if(window.__hideBuf)window.__hideBuf();
     if(window.__hideSurf)window.__hideSurf();
@@ -1451,7 +1479,19 @@ function handleFailureKey(e){
   }else return false;
   e.preventDefault(); return true;
 }
-function destroyHls(v){ if(hls){try{hls.destroy()}catch(e){} hls=null} if(jioShaka){try{jioShaka.destroy()}catch(e){} jioShaka=null;} v.removeAttribute('src'); try{v.load()}catch(e){} }
+var tuneSerial=0,detachNative=null,releasing=null;
+function destroyHls(v){
+  tuneSerial++;
+  if(detachNative){detachNative();detachNative=null}
+  var old=hls,other=jioShaka;hls=null;jioShaka=null;
+  if(old)try{old.destroy()}catch(e){}
+  if(other)try{
+    var done=Promise.resolve(other.destroy()).catch(function(){});
+    releasing=done;
+    done.then(function(){if(releasing===done)releasing=null});
+  }catch(e){}
+  v.removeAttribute('src');try{v.load()}catch(e){}
+}
 /* ---- Jio DRM (Widevine) playback via Shaka Player ---- */
 var SHAKA_URL='https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.11.2/shaka-player.compiled.js';
 var jioShaka=null, _shakaP=null;
@@ -1461,7 +1501,7 @@ function loadShaka(){ if(window.shaka)return Promise.resolve(); if(_shakaP)retur
 function jioAddTok(u,tok){ if(!tok||!u||u.indexOf('hdnea=')>=0)return u; return u+(u.indexOf('?')>=0?'&':'?')+'hdnea='+tok; }
 function playJioDrm(c,d,attempt,fail,ready){
   var v=document.getElementById('video');
-  loadShaka().then(function(){
+  Promise.all([loadShaka(),releasing]).then(function(){
     if(!isCurrent(attempt))return;
     if(!window.shaka){fail('player');return}
     if(shaka.polyfill&&shaka.polyfill.installAll)shaka.polyfill.installAll();
@@ -1472,7 +1512,7 @@ function playJioDrm(c,d,attempt,fail,ready){
     // Let the platform negotiate supported configurations under the provider's policy.
     player.configure({
       drm:{servers:{ 'com.widevine.alpha': lic }},
-      streaming:{ bufferingGoal:20, rebufferingGoal:4 }
+      streaming:{ bufferingGoal:TV?10:20, bufferBehind:TV?5:20, rebufferingGoal:4 }
     });
     player.getNetworkingEngine().registerRequestFilter(function(type,req){
       var RT=shaka.net.NetworkingEngine.RequestType;
@@ -1522,65 +1562,92 @@ function playYouTube(c){
 }
 
 function tune(v,url,vlc,onok,onfail){
-  var session=playSession;
-  var success=onok, failure=onfail;
-  onok=function(){if(isCurrent(session))success()};
-  onfail=function(){if(isCurrent(session))failure()};
   destroyHls(v);
-  // hls.js is loaded on demand: fetch it on the first tune, then retry.
-  if(!window.Hls && window.__hlsReady!==false){ ensureHls(function(){if(isCurrent(session))tune(v,url,vlc,onok,onfail)}); return; }
+  var session=playSession,serial=tuneSerial,announced=false;
+  function current(){return isCurrent(session)&&serial===tuneSerial}
+  function ok(){if(current()&&!announced){announced=true;onok()}}
+  function fail(kind){if(current())onfail(kind)}
+  if(releasing){releasing.then(function(){if(current())tune(v,url,vlc,onok,onfail)});return}
+  if(!window.Hls&&window.__hlsReady!==false){
+    ensureHls(function(){if(current())tune(v,url,vlc,onok,onfail)});return;
+  }
+  var small=TV||window.health&&health.settings.lite;
+  var light=window.health&&health.settings.lite;
   if(window.Hls&&window.Hls.isSupported()){
+    try{
     hls=new window.Hls({
-      // Buffering: keep a healthy forward buffer so brief network dips don't
-      // stall playback (the old 18s was below hls.js's own default and caused
-      // frequent rebuffering). Capped in seconds + bytes so cheap TV boxes
-      // don't run out of memory.
-      maxBufferLength:30, maxMaxBufferLength:120, maxBufferSize:60*1000*1000,
-      backBufferLength:30,
+      maxBufferLength:light?10:small?14:24,maxMaxBufferLength:light?18:small?28:60,
+      maxBufferSize:(light?8:small?16:32)*1000000,backBufferLength:light?2:small?5:12,
       // Quality: assume a reasonable home connection so ABR starts on a sharp
       // variant instead of the lowest/blurriest one, and climbs quickly. Picture
       // quality is still chosen automatically and falls back if the link is weak.
-      abrEwmaDefaultEstimate:3000000, abrBandWidthFactor:0.95, abrBandWidthUpFactor:0.8,
-      startLevel:-1, capLevelToPlayerSize:false, capLevelOnFPSDrop:true,
-      startFragPrefetch:true,
+      abrEwmaDefaultEstimate:small?1400000:3000000, abrBandWidthFactor:0.95, abrBandWidthUpFactor:0.8,
+      startLevel:-1, capLevelToPlayerSize:!!small, capLevelOnFPSDrop:true,
+      startFragPrefetch:!small,
       // Live tuning: stay near the edge but keep enough slack to ride out jitter.
       liveSyncDurationCount:3, liveMaxLatencyDurationCount:12, lowLatencyMode:false,
       manifestLoadingTimeOut:14000, manifestLoadingMaxRetry:3, manifestLoadingRetryDelay:600,
       levelLoadingTimeOut:14000, levelLoadingMaxRetry:5, levelLoadingRetryDelay:600,
-      fragLoadingTimeOut:22000, fragLoadingMaxRetry:10, fragLoadingRetryDelay:500
+      fragLoadingTimeOut:22000, fragLoadingMaxRetry:3, fragLoadingRetryDelay:500
     });
     var engine=hls;
-    var recov=0;   // budget for recovering fatal errors (e.g. a flappy CDN edge)
-    hls.loadSource(url); hls.attachMedia(v);
-    hls.on(window.Hls.Events.MANIFEST_PARSED,onok);
-    hls.on(window.Hls.Events.FRAG_BUFFERED,function(){recov=0;onok()});
-    hls.on(window.Hls.Events.ERROR,function(e,d){
-      if(!isCurrent(session)||engine!==hls||!d||!d.fatal)return;                       // non-fatal: hls.js retries/skips the bad fragment itself
-      var det=(d.details||'');
-      var low=det.toLowerCase();
-      if(low.indexOf('codec')>=0){tuneCodecFail=true;onfail();return}           // HEVC/unsupported codec — won't recover
-      if(det.indexOf('IncompatibleCodecs')>=0||low.indexOf('manifestparsing')>=0){onfail();return} // won't recover
-      if(recov<4){
-        recov++;
-        if(d.type===window.Hls.ErrorTypes.MEDIA_ERROR){try{hls.recoverMediaError();return}catch(_){}}
-        else{try{hls.startLoad();return}catch(_){}}  // network/other: reload from the live edge (past the bad segment)
+    var mediaFix=false;
+    engine.on(window.Hls.Events.MANIFEST_PARSED,function(){
+      if(!current())return;
+      if(light&&engine.levels){
+        var cap=-1;
+        engine.levels.forEach(function(level,index){if(level.height&&level.height<=720)cap=index});
+        if(cap>=0)engine.autoLevelCapping=cap;
       }
-      onfail();
+      ok();
     });
+    engine.on(window.Hls.Events.FRAG_BUFFERED,ok);
+    engine.on(window.Hls.Events.ERROR,function(e,d){
+      if(!current()||engine!==hls||!d||!d.fatal)return;
+      var detail=String(d.details||'').toLowerCase(),status=Number(d.response&&d.response.code);
+      if([401,403,404,410,451].includes(status)){fail('unavailable');return}
+      if(detail.indexOf('codec')>=0){tuneCodecFail=true;fail('codec');return}
+      if(detail.indexOf('manifestparsing')>=0){fail('format');return}
+      if(!mediaFix&&d.type===window.Hls.ErrorTypes.MEDIA_ERROR&&(!window.health||health.settings.auto)){
+        mediaFix=true;try{engine.recoverMediaError();return}catch(_){}
+      }
+      fail('stream');
+    });
+    engine.loadSource(url);engine.attachMedia(v);
+    }catch(e){fail('stream')}
   }else if(v.canPlayType('application/vnd.apple.mpegurl')){
-    v.src=url; v.addEventListener('loadeddata',onok,{once:true}); v.addEventListener('error',onfail,{once:true}); v.play().catch(function(){});
-  }else onfail();
+    function error(){fail(v.error&&v.error.code===4?'format':'stream')}
+    detachNative=function(){v.removeEventListener('loadeddata',ok);v.removeEventListener('error',error)};
+    v.addEventListener('loadeddata',ok);v.addEventListener('error',error);
+    v.src=url;v.play().catch(function(){});
+  }else fail(window.__hlsReady===false?'stream':'format');
 }
 
-function playChannel(n){
+function playChannel(n,recoveryCount){
   var c=byNum(n); if(!c)return;
   var session=resetTune();
-  currentNum=n; setHero(n);
+  currentNum=n; setHero(n);tuneCodecFail=false;
+  if(window.__hlsReady===false)window.__hlsReady=undefined;
+  if(window.health)health.begin(c,session,recoveryCount);
+  function interrupted(){
+    if(!isCurrent(session))return;
+    if(window.health){health.fail('Connection lost');return}
+    pStatus('nosignal');
+  }
+  function playbackError(err){
+    if(!isCurrent(session))return;
+    if(err&&err.name==='NotAllowedError'){
+      document.getElementById('pnosigmsg').innerHTML='<b>Playback paused</b>Choose Retry to start playback.';
+      destroyHls(v);pStatus('nosignal');return;
+    }
+    interrupted();
+  }
   function remember(){
     if(!isCurrent(session))return;
+    if(window.health)health.ready();
     watchHist=[n].concat(watchHist.filter(function(x){return x!==n})).slice(0,8);
     if(window.personal)personal.watched(n);
-    localStorage.setItem('stb_hist',JSON.stringify(watchHist));renderRecent();
+    try{localStorage.setItem('stb_hist',JSON.stringify(watchHist))}catch(e){} if(!TV)renderRecent();
   }
   // open fullscreen player
   inPlayer=true; document.getElementById('player').classList.add('show');
@@ -1598,6 +1665,7 @@ function playChannel(n){
     var started=false;
     function failure(code){
       if(!isCurrent(session))return;
+      if(['connection','timeout','stream',502,503,504].includes(code)){interrupted();return}
       playSession++; // one terminal result, even if both load() and an error event fire
       clearTimeout(jioTimer);
       destroyHls(v);
@@ -1607,8 +1675,7 @@ function playChannel(n){
         detail='If prompted, allow protected playback and retry. You can also find this channel in JioTV.';
       }else if(code==='signin'){
         title='Sign in to JioTV'; detail='Go back to the Jio TV tab to sign in, or use the JioTV app.';
-      }else if(code==='timeout'){
-        title='Connection timed out'; detail='Check your connection and try again.';
+
       }else if(code==='player'){
         title='Player unavailable'; detail='Check your connection or open the channel in JioTV.';
       }else if(code===451||code===403||code===6007){
@@ -1626,7 +1693,7 @@ function playChannel(n){
         if(!isCurrent(session))return;
         clearTimeout(jioTimer);remember();
         pStatus('off');pbarPinned=false;showPbar(false);
-      }).catch(function(){failure('play')});
+      }).catch(playbackError);
     }
     if(!jioSignedIn()){failure('signin');return}
     pStatus('tuning','Opening <b>'+esc(c.name)+'</b>…');showPbar(true);
@@ -1640,7 +1707,7 @@ function playChannel(n){
       }
       if(!d.url){failure('unavailable');return}
       var hurl=NATIVE_APP?d.url:(PROXY+'/jio/m?u='+encodeURIComponent(d.url));
-      tune(v,hurl,null,ready,function(){failure('stream')});
+      tune(v,hurl,null,ready,function(kind){failure(kind||'stream')});
     }).catch(function(){failure('connection')});
     return;
   }
@@ -1648,17 +1715,21 @@ function playChannel(n){
   // Airtel Xstream channels: resolve via the signed API, then play non-DRM
   // streams on-device. Airtel DRM channels can't play (STB-only licence).
   if(c.atv){
-    if(!atvSignedIn()){ pStatus('nosignal'); var na=document.getElementById('pnosigmsg'); if(na)na.innerHTML='<b>Sign in to Airtel</b> — this channel needs your Airtel account.'; showPbar(true); return; }
+    if(!atvSignedIn()){ destroyHls(v);pStatus('nosignal'); var na=document.getElementById('pnosigmsg'); if(na)na.innerHTML='<b>Sign in to Airtel</b> — this channel needs your Airtel account.'; showPbar(true); return; }
     pStatus('tuning','Tuning <b>'+esc(c.name)+'</b>…'); showPbar(true);
     var av=document.getElementById('video'); destroyHls(av);
-    var att=setTimeout(function(){if(isCurrent(session))pStatus('nosignal')},20000);
+    var att=tuneTimer=setTimeout(interrupted,20000);
     atvResolve(c).then(function(d){ clearTimeout(att); if(!isCurrent(session))return;
       var nm=document.getElementById('pnosigmsg');
       if(!d||!d.ok){ if(nm)nm.innerHTML='<b>'+esc((d&&d.error)||'Not available')+'</b> — this channel may not be in your Airtel plan.'; pStatus('nosignal'); return; }
       if(d.type==='drm'||d.type==='dash'){ if(nm)nm.innerHTML='<b>DRM channel</b> — Airtel only issues the licence to its own set-top box, so this one can’t play here.'; pStatus('nosignal'); return; }
       var aurl=NATIVE_APP?d.url:(PROXY+'/?url='+encodeURIComponent(d.url));
-      tune(av,aurl,null,function(){pStatus('off');av.play().then(remember).catch(function(){})},function(){ if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Airtel channel.'; pStatus('nosignal'); });
-    }).catch(function(){ clearTimeout(att); if(isCurrent(session))pStatus('nosignal'); });
+      tuneTimer=setTimeout(interrupted,15000);
+      tune(av,aurl,null,function(){clearTimeout(tuneTimer);pStatus('off');av.play().then(remember).catch(playbackError)},function(kind){
+        clearTimeout(tuneTimer);
+        if(kind==='stream'){interrupted();return}
+        destroyHls(av);if(nm)nm.innerHTML='<b>Stream error</b> — couldn’t play this Airtel channel.'; pStatus('nosignal'); });
+    }).catch(function(){ clearTimeout(att); interrupted(); });
     return;
   }
 
@@ -1671,26 +1742,30 @@ function playChannel(n){
   var settled=false, triedProxy=(!!c.geo)||(!!c.px&&!!PROXY&&!NATIVE_APP);
   tuneCodecFail=false;
   clearTimeout(tuneTimer);
-  function ok(){if(!isCurrent(session)||settled)return;settled=true;clearTimeout(tuneTimer);pStatus('off');v.play().then(remember).catch(function(){})}
+  function ok(){if(!isCurrent(session)||settled)return;settled=true;clearTimeout(tuneTimer);pStatus('off');v.play().then(remember).catch(playbackError)}
   function attempt(url,label){ clearTimeout(tuneTimer);
     pStatus('tuning','Tuning <b>'+esc(c.name)+'</b>'+(label||'')+'…');
     tuneTimer=setTimeout(fail,13000); tune(v,url,c.vlc,ok,fail); }
-  function fail(){
-    if(!isCurrent(session)||settled)return;
+  function fail(kind){
+    if(!isCurrent(session))return;
+    var permanent=kind==='unavailable'||kind==='codec'||kind==='format';
+    if(settled&&!permanent){interrupted();return}
     // A codec failure (HEVC/HDR on a device whose browser can't decode it) won't
     // be fixed by the proxy — the bytes are fine, the decoder is missing. Skip
     // the proxy retry and explain the real reason.
-    if(!tuneCodecFail&&!triedProxy&&PROXY&&!NATIVE_APP){ triedProxy=true;
+    if(!permanent&&!tuneCodecFail&&!triedProxy&&PROXY&&!NATIVE_APP&&(!window.health||health.settings.auto)){ triedProxy=true;
       attempt(PROXY+'/?url='+encodeURIComponent(c.url),' (proxy)'); return; }
+    if(!permanent&&!tuneCodecFail){interrupted();return}
     settled=true;clearTimeout(tuneTimer);
+    destroyHls(v);
     var nm=document.getElementById('pnosigmsg');
     if(nm)nm.innerHTML=tuneCodecFail
-      ? '<b>Can’t play on this device</b> — this channel streams in HEVC/HDR, which this phone’s browser can’t decode. Hiding it here; it works on devices with HEVC support.'
+      ? '<b>Can’t play on this device</b>This device can’t decode the video. Restore hidden channels in Settings.'
       : '<b>Channel unavailable</b>Try again or switch to another channel.';
     pStatus('nosignal');
     // Remember codec failures for this device so the dead channel drops out of
     // the lineup — the app self-cleans to only what actually plays here.
-    if(tuneCodecFail){ markCodecDead(n); refreshHome(); }
+    if(tuneCodecFail){ markCodecDead(n); }
   }
   attempt(streamUrl(c),'');
   pbarPinned=false; showPbar(false);
@@ -1856,7 +1931,7 @@ document.addEventListener('webkitfullscreenchange',syncFsIcon);
 document.getElementById('pFsBtn').onclick=function(e){e.stopPropagation();toggleFullscreen()};
 
 /* ---------- volume / mute + retry ---------- */
-var vol=parseFloat(localStorage.getItem('stb_vol')); if(isNaN(vol))vol=1;
+var vol=parseFloat(localStorage.getItem('stb_vol')); if(isNaN(vol)||vol<0||vol>1)vol=1;
 var muted=localStorage.getItem('stb_muted')==='1';
 function applyVolume(){
   var v=document.getElementById('video'); v.volume=vol; v.muted=muted||vol===0;
@@ -2008,17 +2083,29 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Escape'&&document.getElementById('langMenu').classList.contains('open')){
     e.stopPropagation(); closeLangMenu(); } },true);
 /* help / about */
-function openHelp(){document.querySelector('#help details').open=false;var pi=document.getElementById('proxyInput');if(pi)pi.value=PROXY||'';
+var helpFocus=null;
+function openHelp(){
+  helpFocus=document.activeElement;
+  document.querySelectorAll('#help details').forEach(function(d){d.open=false});
+  var pi=document.getElementById('proxyInput');if(pi)pi.value=PROXY||'';
   var n=document.getElementById('codecDeadN'); if(n)n.textContent=String(codecDead.size);
+  var login=document.getElementById('tvJioLogin');
+  login.hidden=false;
+  login.textContent=jioSignedIn()?'Sign in to JioTV again':'Sign in to JioTV';
+  login.onclick=function(){closeHelp();openJio()};
+  var accounts=document.getElementById('serviceAccounts');
+  accounts.hidden=!(window.partners&&partners.names().length&&window.films&&films.accounts);
+  accounts.onclick=function(){closeHelp();films.accounts()};
   document.getElementById('help').classList.add('show');
-  if(TV){
-    var login=document.getElementById('tvJioLogin');
-    login.hidden=false;
-    login.textContent=jioSignedIn()?'Sign in to JioTV again':'Sign in to JioTV';
-    login.onclick=function(){closeHelp();openJio()};
-    (window.personal?document.getElementById('personalLaunch'):login).focus();
-  }}
-function closeHelp(){document.getElementById('help').classList.remove('show');setNav('live')}
+  document.querySelector('#help .settings-body').scrollTop=0;
+  if(window.health)health.draw();
+  (window.personal?document.getElementById('personalLaunch'):login).focus({preventScroll:true});
+}
+function closeHelp(){
+  document.getElementById('help').classList.remove('show');
+  if(!TV&&helpFocus&&helpFocus.isConnected)helpFocus.focus({preventScroll:true});
+  helpFocus=null;
+}
 document.getElementById('helpClose').onclick=closeHelp;
 (function(){var rb=document.getElementById('resetCodec'); if(!rb)return;
   rb.onclick=function(){ codecDead.clear(); try{localStorage.removeItem('stb_codecdead')}catch(e){}
@@ -2057,12 +2144,12 @@ document.addEventListener('keydown',function(e){
     return;
   }
   if(document.getElementById('help').classList.contains('show')){
-    if(e.key==='Escape'||(TV&&e.key==='Backspace')){e.preventDefault();closeHelp()}
-    else if(TV){
+    if(e.key==='Escape'||(TV&&e.key==='Backspace'&&document.activeElement.tagName!=='INPUT')){e.preventDefault();closeHelp()}
+    else if(TV||e.key==='Tab'){
       var options=Array.from(document.querySelectorAll('#help button,#help summary,#help input')).filter(function(b){return b.offsetWidth});
       var at=options.indexOf(document.activeElement);
-      if(/^Arrow/.test(e.key)){
-        var step=e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1;
+      if(e.key==='Tab'||/^Arrow/.test(e.key)){
+        var step=e.key==='ArrowDown'||e.key==='ArrowRight'||(e.key==='Tab'&&!e.shiftKey)?1:-1;
         options[(at+step+options.length)%options.length].focus();e.preventDefault();
       }else if(e.key==='Enter'&&at>=0){e.preventDefault();if(!e.repeat)options[at].click()}
     }
@@ -2202,18 +2289,25 @@ function buildTVHome(){
   rc.appendChild(frag);
   document.getElementById('tvbar').addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(b)tvBarAct(b.dataset.act)});
   tvZone='rails'; tick();
-  ensureTVRow(0); ensureTVRow(1);
-  tvFocus(tvRow, tvCols[tvRow]||0);
+  if(spotlight){ensureTVRow(0)}else tvFocus(tvRow, tvCols[tvRow]||0);
   focusEmptyFavourites();
   if(spotlight)cinema.focus();
 }
 function tvLogo(c){ return c.logo
   ? '<img data-src="'+esc(c.logo)+'" data-ph="'+esc(initials(c))+'" decoding="async" onerror="tvImgErr(this)">'
   : '<span class="ph">'+esc(initials(c))+'</span>'; }
-function ensureTVRow(r){
-  var row=tvRows[r]; if(!row||row.built)return; row.built=true;
+function ensureTVRow(r,col){
+  var row=tvRows[r];if(!row)return;
+  // Keep a sliding window of tiles even for very long channel/language rows.
+  var target=col==null?(tvCols[r]||0):col,limit=16;
+  if(row.built&&target>=row.start&&
+    (target+8<=row.start+limit||row.start+limit>=row.items.length))return;
+  row.start=Math.max(0,Math.min(target-4,row.items.length-limit));
+  row.track.textContent='';row.track.style.height='';row.track.style.transform='';
+  row.built=true;
   var frag=document.createDocumentFragment();
-  row.items.forEach(function(c,i){
+  row.items.slice(row.start,row.start+limit).forEach(function(c,index){
+    var i=row.start+index;
     var d=document.createElement('div');
     if(row.ott){d=ottTile(c)}
     else if(row.series){ d.className='htile vtile';
@@ -2240,22 +2334,30 @@ function ensureTVRow(r){
     frag.appendChild(d);
   });
   row.track.appendChild(frag);
-  tvRevealImages(r,6);
+  tvRevealImages(r,target+6);
 }
-function tvRevealImages(r,upto){ var row=tvRows[r]; if(!row||!row.built)return; var cards=row.track.children;
+function tvRevealImages(r,upto){ var row=tvRows[r]; if(!row||!row.built)return; var cards=row.track.children;upto-=row.start;
   for(var i=Math.max(0,upto-10);i<=upto&&i<cards.length;i++){var im=cards[i].querySelector('img[data-src]');
     if(im){im.src=im.getAttribute('data-src');im.removeAttribute('data-src');}} }
-function tvTileAt(r,i){var row=tvRows[r];return row&&row.track?row.track.children[i]:null}
+function tvTileAt(r,i){var row=tvRows[r];return row&&row.track?row.track.children[i-row.start]:null}
 function tvFocus(r,i){
   if(!tvRows.length||!tvRows[0].items.length)return;
   document.getElementById('tvFeature').classList.remove('active');
-  r=Math.max(0,Math.min(tvRows.length-1,r)); ensureTVRow(r); ensureTVRow(r+1); ensureTVRow(r+2);
+  r=Math.max(0,Math.min(tvRows.length-1,r));
+  // Release decoded images and nodes in distant rows. Keep scroll height and selection.
+  tvRows.forEach(function(row,index){
+    if(row.built&&Math.abs(index-r)>1){
+      row.track.style.height=row.track.offsetHeight+'px';
+      row.track.textContent='';row.built=false;
+    }
+  });
   i=Math.max(0,Math.min(tvRows[r].items.length-1,i));
+  ensureTVRow(r,i);ensureTVRow(r+1);
   tvRow=r; tvCols[r]=i; tvZone='rails';
   document.querySelectorAll('#tvhome .sel,.tvbtn.kbf').forEach(function(el){el.classList.remove('sel');el.classList.remove('kbf')});
   var card=tvTileAt(r,i); if(!card)return;
   card.classList.add('sel');
-  var track=card.parentNode; track.style.transform='translateX(-'+Math.max(0,card.offsetLeft-56)+'px)';
+  var track=card.parentNode; track.style.transform='translateX(-'+Math.max(0,card.offsetLeft-track.firstElementChild.offsetLeft)+'px)';
   tvRevealImages(r,i+5);
   track.parentNode.scrollIntoView({block:'center',behavior:'auto'});
   var c=tvRows[r].items[i]; if(!inPlayer&&c&&c.num!=null)currentNum=c.num;
@@ -2283,6 +2385,7 @@ function refreshTVHome(){
   var selected=tvZone==='bar'&&tvBarBtns()[tvBarIdx];
   var action=selected&&selected.dataset.act;
   var oldRow=tvRows[tvRow],oldCol=tvCols[tvRow]||0,oldItem=oldRow&&oldRow.items[oldCol];
+  if(inPlayer)return;
   var want=currentNum; buildTVHome();
   if(inFeature&&window.cinema&&cinema.focus())return;
   if(action){
@@ -2803,6 +2906,7 @@ function seriesTile(s){
 function finish(){
   if(poweredOn)return;
   poweredOn=true; document.getElementById('boot').style.display='none';
+  if(window.health)health.init();
   if(window.personal)personal.init();
   var last=parseInt(localStorage.getItem('stb_last')||'',10);
   currentNum=(last&&byNum(last))?last:CH[0].num;
@@ -2844,7 +2948,7 @@ function updateCardProgs(){
 }
 document.getElementById('powerBtn').onclick=bootStart;
 // remember last played
-var _play=playChannel; playChannel=function(n){localStorage.setItem('stb_last',n);_play(n)};
+var _play=playChannel; playChannel=function(n,count){try{localStorage.setItem('stb_last',n)}catch(e){} _play(n,count)};
 if(!CH.length){document.getElementById('bootmsg').textContent='No channels (channels.js missing)';document.getElementById('powerBtn').style.display='none'}
 else bootStart();
 </script>

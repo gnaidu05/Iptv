@@ -49,7 +49,7 @@ var cinema=(function(){
     const sources=[];
     if(/^tt[0-9]{7,10}$/.test(m.id))sources.push('https://images.metahub.space/background/medium/'+m.id+'/img');
     if(m.art)sources.push(m.art);
-    if(sources.length){
+    if(sources.length&&!(window.health&&health.settings.lite)){
       const img=new Image();img.alt='';img.referrerPolicy='no-referrer';img.fetchPriority='high';
       function tryNext(){
         if(!sources.length){img.remove();return}
