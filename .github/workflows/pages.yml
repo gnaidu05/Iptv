@@ -31,6 +31,9 @@ jobs:
         with:
           enablement: true
 
+      - name: Restore unexpired movie details for Pages
+        run: python3 scripts/watchmode.py
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
