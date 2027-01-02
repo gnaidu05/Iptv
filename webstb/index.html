@@ -280,6 +280,7 @@
   .jio-field input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:22px;font-weight:700;letter-spacing:2px;padding:10px 8px}
   #jioOtp{text-align:center;letter-spacing:8px;font-size:26px}
   .jio-btn{width:100%;border:0;border-radius:13px;padding:14px;font-size:15.5px;font-weight:800;cursor:pointer;margin-top:6px}
+  #jio input:focus,#jio button:focus{outline:3px solid var(--p2);outline-offset:3px}
   .jio-primary{color:#fff;background:var(--grad)}
   .jio-primary:disabled{opacity:.5}
   .jio-ghost{background:rgba(255,255,255,.05);color:var(--txt);border:1px solid var(--line2)}
@@ -998,7 +999,7 @@ function jioMsg(id,txt,ok){ var m=document.getElementById(id); if(m){m.textConte
     var b=document.getElementById('jioVerifyBtn'); b.disabled=true; b.textContent='Signing in…';
     (atv?atvVerify:jioVerify)(jioNum,otp).then(function(d){ b.disabled=false; b.textContent='Verify & sign in';
       if(d&&d.ok){ jioMsg('jioMsg2','Signed in — loading your channels…',true);
-        (atv?atvLoadChannels:jioLoadChannels)().then(function(list){ closeJio(); if(!atv&&!TV)setHubTab('jio');else refreshHome(); toast(nm+': '+list.length+' channels added'); })
+        (atv?atvLoadChannels:jioLoadChannels)().then(function(list){ closeJio(); if(!atv&&!TV)setHubTab('jio'); else if(TV&&!atv){tvJio=true;tvRow=0;buildTVHome();} else refreshHome(); toast(nm+': '+list.length+' channels added'); })
           .catch(function(){ closeJio(); toast('Signed in, but channel list failed — try again'); }); }
       else jioMsg('jioMsg2',(d&&d.error)||'Invalid code. Try again.'); })
     .catch(function(){ b.disabled=false; b.textContent='Verify & sign in'; jioMsg('jioMsg2','Network error — try again.'); });
@@ -2010,7 +2011,19 @@ document.addEventListener('keydown',function(e){
   if(!poweredOn){bootStart();return}
   // Jio sign-in overlay: let the native inputs handle typing; Esc/Back closes.
   var je=document.getElementById('jio');
-  if(je&&je.classList.contains('show')){ if(e.key==='Escape'||e.key==='Backspace'){closeJio();e.preventDefault();} return; }
+  if(je&&je.classList.contains('show')){
+    if(e.key==='Escape'||e.key==='Backspace'){closeJio();e.preventDefault();return;}
+    // TV: the shell feeds us synthetic D-pad keys, so move focus through the
+    // overlay's fields/buttons ourselves and let OK activate / open the keyboard.
+    if(TV){
+      var foc=[].slice.call(je.querySelectorAll('input,button')).filter(function(el){return el.offsetParent!==null});
+      var ci=foc.indexOf(document.activeElement);
+      if(e.key==='ArrowDown'||e.key==='ArrowRight'){ if(foc.length){ci=(ci+1)%foc.length;foc[ci].focus();} e.preventDefault(); return; }
+      if(e.key==='ArrowUp'||e.key==='ArrowLeft'){ if(foc.length){ci=(ci-1+foc.length)%foc.length;foc[ci].focus();} e.preventDefault(); return; }
+      if(e.key==='Enter'){ var a=document.activeElement; if(a){ if(a.tagName==='BUTTON'){a.click();e.preventDefault();return;} if(a.tagName==='INPUT'){try{a.focus();a.click();}catch(_){ } } } }
+    }
+    return;
+  }
   if(document.getElementById('help').classList.contains('show')){
     if(e.key==='Escape'||(TV&&e.key==='Enter')){e.preventDefault();closeHelp()}
     return;
@@ -2102,8 +2115,17 @@ function moveFocus(d){focusIndex=Math.max(0,Math.min(visible.length-1,focusIndex
    logos revealed in a window around focus) so a low-power TV box stays fast.
    Up/Down = row, Left/Right = channel, OK = play, G = favourite. */
 function tvPlayable(c){ return !(c.px&&!canPx()); }
-var tvBrowse=false,tvOtt=_qs.get('tab')==='ott';
+var tvBrowse=false,tvOtt=_qs.get('tab')==='ott',tvJio=false;
 var tvRows=[], tvRow=0, tvCols=[], tvZone='rails', tvBarIdx=0, tvFavView=false;
+// Jio channels as TV rows (grouped by category), mirroring the phone JioTV tab.
+function jioTvRows(){
+  if(!jioSignedIn())return [{title:'Not signed in — open JioTV again to sign in', items:[]}];
+  var j=CH.filter(function(c){return c.jio}).sort(function(a,b){return a.num-b.num});
+  if(!j.length)return [{title:'Loading your Jio channels…', items:[]}];
+  var jc={}, jr=[]; j.forEach(function(c){ (jc[c.group]=jc[c.group]||[]).push(c); });
+  Object.keys(jc).forEach(function(cat){ jr.push({title:'Jio · '+cat, items:jc[cat].slice(0,40)}); });
+  return jr;
+}
 window.tvImgErr=function(im){var s=document.createElement('span');s.className='ph';
   s.textContent=im.getAttribute('data-ph')||''; if(im.parentNode)im.replaceWith(s);};
 
@@ -2113,13 +2135,14 @@ function buildTVHome(){
     tvRows=favouriteRows();
     if(!tvRows[0].items.length)tvRows[0].title='To save a channel, press OK during playback and select the heart.';
   } else {
-    tvRows=tvOtt?onDemandRows():tvBrowse?tvDirectory():homeRowDefs(16);
+    tvRows=tvJio?jioTvRows():tvOtt?onDemandRows():tvBrowse?tvDirectory():homeRowDefs(16);
     if(!tvRows.length)tvRows=[{title:'All channels',items:CH.slice(0,16),circ:false,built:false,track:null}];
   }
   tvCols=tvRows.map(function(){return 0});
   tvRow=Math.max(0,Math.min(tvRow,tvRows.length-1));
   host.innerHTML='<div id="tvbar"><span class="brand">Aura</span>'+
     '<button class="tvbtn" data-act="browse">'+(tvBrowse?'Home':'Live TV')+'</button>'+
+    '<button class="tvbtn'+(tvJio?' on':'')+'" data-act="jio">'+(jioSignedIn()?'JioTV':'Sign in · Jio')+'</button>'+
     '<button class="tvbtn" data-act="ott">'+(tvOtt?'Home':'OTT')+'</button>'+
     '<button class="tvbtn" data-act="search">Search</button>'+
     '<button class="tvbtn'+(tvFavView?' on':'')+'" data-act="favs">Favourites</button>'+
@@ -2191,9 +2214,12 @@ function tvFocus(r,i){
   track.parentNode.scrollIntoView({block:'center',behavior:'auto'});
   var c=tvRows[r].items[i]; if(!inPlayer&&c&&c.num!=null)currentNum=c.num;
 }
-function tvBarAct(a){ if(a==='browse'||a==='ott'){tvFavView=false;tvOtt=a==='ott'&&!tvOtt;tvBrowse=a==='browse'&&!tvBrowse;tvRow=0;buildTVHome()}else if(a==='search')openSearch(); else if(a==='settings')openHelp(); else if(a==='favs')toggleTVFavView(); }
+function tvBarAct(a){
+  if(a==='jio'){ if(!jioSignedIn()){ openJio(); return; } tvFavView=false;tvOtt=false;tvBrowse=false;tvJio=!tvJio;tvRow=0;buildTVHome(); }
+  else if(a==='browse'||a==='ott'){tvFavView=false;tvJio=false;tvOtt=a==='ott'&&!tvOtt;tvBrowse=a==='browse'&&!tvBrowse;tvRow=0;buildTVHome()}
+  else if(a==='search')openSearch(); else if(a==='settings')openHelp(); else if(a==='favs')toggleTVFavView(); }
 function toggleTVFavView(){
-  tvBrowse=false;tvOtt=false;tvFavView=!tvFavView;
+  tvBrowse=false;tvOtt=false;tvJio=false;tvFavView=!tvFavView;
   tvRow=0; buildTVHome();        // rebuilds rows + focuses the first tile (rails)
 }
 function focusEmptyFavourites(){
@@ -2241,6 +2267,7 @@ function homeNavTV(e){
   else if((k==='Escape'||k==='Backspace')&&tvFavView){ toggleTVFavView(); }
   else if((k==='Escape'||k==='Backspace')&&tvBrowse){tvBarAct('browse')}
   else if((k==='Escape'||k==='Backspace')&&tvOtt){tvBarAct('ott')}
+  else if((k==='Escape'||k==='Backspace')&&tvJio){tvJio=false;tvRow=0;buildTVHome()}
   else if(k==='/'){ openSearch(); }
   else return false;
   e.preventDefault(); return true;
@@ -2376,7 +2403,7 @@ window.auraBack=function(){
     // Back from the home content itself exits the app.
     if(poweredOn&&!TV&&(hubTab!=='home'||hubFavView)){setHubTab('home');return true}
     if(poweredOn&&TV){
-      if(tvFavView||tvBrowse||tvOtt){tvOtt=false;tvFavView=false;tvBrowse=false;tvRow=0;buildTVHome();return true}
+      if(tvFavView||tvBrowse||tvOtt||tvJio){tvOtt=false;tvFavView=false;tvBrowse=false;tvJio=false;tvRow=0;buildTVHome();return true}
       if(tvZone!=='rails'){ tvZone='rails'; tvFocus(tvRow,tvCols[tvRow]||0); return true; }
       return false;
     }
