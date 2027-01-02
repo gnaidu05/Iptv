@@ -1,0 +1,37 @@
+name: Deploy Aura device sync
+on:
+  push:
+    branches: [main]
+    paths: ['sync/**', '.github/workflows/devices.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aura-devices
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Deploy dedicated profile storage
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: sync
+          wranglerVersion: '4'
+          command: deploy
+      - name: Verify device sync with disposable data
+        run: |
+          for attempt in 1 2 3 4; do
+            node sync/check.mjs https://aura-devices-v1.gnaidu05.workers.dev/v1 && exit 0
+            sleep 6
+          done
+          exit 1
