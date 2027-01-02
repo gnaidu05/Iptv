@@ -225,6 +225,399 @@
       ],
       "trailer": "4eOU0Fa1QU4",
       "poster": "https://images.metahub.space/poster/medium/tt15752618/img"
+    },
+    {
+      "name": "Maharaja",
+      "year": 2024,
+      "id": "tt26548265",
+      "cast": [
+        "Vijay Sethupathi",
+        "Anurag Kashyap",
+        "Mamta Mohandas"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt26548265/img",
+      "rating": 8.3,
+      "trailer": "Otcr-vRuaQs"
+    },
+    {
+      "name": "Laapataa Ladies",
+      "year": 2023,
+      "id": "tt21626284",
+      "cast": [
+        "Nitanshi Goel",
+        "Pratibha Ranta",
+        "Sparsh Shrivastava"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt21626284/img",
+      "rating": 8.3,
+      "trailer": "hGM87LCJxRc"
+    },
+    {
+      "name": "Meiyazhagan",
+      "year": 2024,
+      "id": "tt26758372",
+      "cast": [
+        "Karthi",
+        "Arvind Swamy",
+        "Sri Divya"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt26758372/img",
+      "rating": 8.5
+    },
+    {
+      "name": "The Railway Men",
+      "year": 2023,
+      "id": "tt16296870",
+      "cast": [
+        "R. Madhavan",
+        "Kay Kay Menon",
+        "Divyenndu",
+        "Babil Khan"
+      ],
+      "type": "Series",
+      "poster": "https://images.metahub.space/poster/medium/tt16296870/img",
+      "rating": 8.5,
+      "trailer": "htQsI-b9dgc"
+    },
+    {
+      "name": "RRR",
+      "year": 2022,
+      "id": "tt8178634",
+      "cast": [
+        "N. T. Rama Rao Jr.",
+        "Ram Charan",
+        "Alia Bhatt"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt8178634/img",
+      "rating": 7.8,
+      "trailer": "i4pjiLGUTtk"
+    },
+    {
+      "name": "Delhi Crime",
+      "year": 2019,
+      "id": "tt9398466",
+      "cast": [
+        "Shefali Shah",
+        "Rasika Dugal",
+        "Rajesh Tailang"
+      ],
+      "type": "Series",
+      "poster": "https://images.metahub.space/poster/medium/tt9398466/img",
+      "rating": 8.4,
+      "trailer": "jNuKwlKJx2E"
+    },
+    {
+      "name": "Panchayat",
+      "year": 2020,
+      "id": "tt12004706",
+      "cast": [
+        "Jitendra Kumar",
+        "Neena Gupta",
+        "Raghubir Yadav"
+      ],
+      "type": "Series",
+      "poster": "https://images.metahub.space/poster/medium/tt12004706/img",
+      "rating": 9.0,
+      "trailer": "AHMEtNAZTP4"
+    },
+    {
+      "name": "Jai Bhim",
+      "year": 2021,
+      "id": "tt15097216",
+      "cast": [
+        "Suriya",
+        "Lijomol Jose",
+        "Manikandan"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt15097216/img",
+      "rating": 8.6
+    },
+    {
+      "name": "The Family Man",
+      "year": 2019,
+      "id": "tt9544034",
+      "cast": [
+        "Manoj Bajpayee",
+        "Priyamani",
+        "Sharib Hashmi"
+      ],
+      "type": "Series",
+      "poster": "https://images.metahub.space/poster/medium/tt9544034/img",
+      "rating": 8.6,
+      "trailer": "jsauQx_Fwrg"
+    },
+    {
+      "name": "Farzi",
+      "year": 2023,
+      "id": "tt15477488",
+      "cast": [
+        "Shahid Kapoor",
+        "Vijay Sethupathi",
+        "Raashii Khanna"
+      ],
+      "type": "Series",
+      "poster": "https://images.metahub.space/poster/medium/tt15477488/img",
+      "rating": 8.3,
+      "trailer": "KQdgKpNYho8"
+    },
+    {
+      "name": "Soorarai Pottru",
+      "year": 2020,
+      "id": "tt10189514",
+      "cast": [
+        "Suriya",
+        "Aparna Balamurali",
+        "Paresh Rawal"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt10189514/img",
+      "rating": 8.6,
+      "trailer": "mQGO69qjPak"
+    },
+    {
+      "name": "Paatal Lok",
+      "year": 2020,
+      "id": "tt9680440",
+      "cast": [
+        "Jaideep Ahlawat",
+        "Neeraj Kabi",
+        "Gul Panag"
+      ],
+      "type": "Series",
+      "poster": "https://images.metahub.space/poster/medium/tt9680440/img",
+      "rating": 8.1,
+      "trailer": "cNwWMW4mxO8"
+    },
+    {
+      "name": "12th Fail",
+      "year": 2023,
+      "id": "tt23849204",
+      "cast": [
+        "Vikrant Massey",
+        "Medha Shankr",
+        "Anant V Joshi"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt23849204/img",
+      "rating": 8.7,
+      "trailer": "KjbtuqENvVE"
+    },
+    {
+      "name": "Premalu",
+      "year": 2024,
+      "id": "tt28288786",
+      "cast": [
+        "Naslen",
+        "Mamitha Baiju",
+        "Sangeeth Prathap"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt28288786/img",
+      "rating": 7.8,
+      "trailer": "OnxChVgg6N8"
+    },
+    {
+      "name": "M.S. Dhoni: The Untold Story",
+      "year": 2016,
+      "id": "tt4169250",
+      "cast": [
+        "Sushant Singh Rajput",
+        "Kiara Advani",
+        "Disha Patani"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt4169250/img",
+      "rating": 8.0,
+      "trailer": "uMa3rqWSyQk"
+    },
+    {
+      "name": "Good Night",
+      "year": 2023,
+      "id": "tt26691319",
+      "cast": [
+        "Manikandan",
+        "Meetha Raghunath",
+        "Ramesh Thilak"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt26691319/img",
+      "rating": 7.7
+    },
+    {
+      "name": "Munjya",
+      "year": 2024,
+      "id": "tt27995594",
+      "cast": [
+        "Sharvari",
+        "Abhay Verma",
+        "Mona Singh"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt27995594/img",
+      "rating": 6.4,
+      "trailer": "8X3uF80H5LU"
+    },
+    {
+      "name": "Jailer",
+      "year": 2023,
+      "id": "tt11663228",
+      "cast": [
+        "Rajinikanth",
+        "Vinayakan",
+        "Ramya Krishnan"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt11663228/img",
+      "rating": 7.2,
+      "trailer": "xenOE1Tma0A"
+    },
+    {
+      "name": "Thiruchitrambalam",
+      "year": 2022,
+      "id": "tt11772746",
+      "cast": [
+        "Dhanush",
+        "Nithya Menen",
+        "Raashii Khanna"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt11772746/img",
+      "rating": 7.9
+    },
+    {
+      "name": "Annaatthe",
+      "year": 2021,
+      "id": "tt11253090",
+      "cast": [
+        "Rajinikanth",
+        "Keerthy Suresh",
+        "Nayanthara"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt11253090/img",
+      "rating": 4.0
+    },
+    {
+      "name": "VIP 2",
+      "year": 2017,
+      "id": "tt7019812",
+      "cast": [
+        "Dhanush",
+        "Kajol",
+        "Amala Paul"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt7019812/img",
+      "rating": 5.4
+    },
+    {
+      "name": "Thangamagan",
+      "year": 2015,
+      "id": "tt5124096",
+      "cast": [
+        "Dhanush",
+        "Samantha Ruth Prabhu",
+        "Amy Jackson"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt5124096/img",
+      "rating": 6.0,
+      "trailer": "1DYWEC_Rfy0"
+    },
+    {
+      "name": "Sarkar",
+      "year": 2018,
+      "id": "tt7715202",
+      "cast": [
+        "Vijay",
+        "Keerthy Suresh",
+        "Varalaxmi Sarathkumar"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt7715202/img",
+      "rating": 6.7
+    },
+    {
+      "name": "DJ Tillu",
+      "year": 2022,
+      "id": "tt13245502",
+      "cast": [
+        "Siddu Jonnalagadda",
+        "Neha Shetty",
+        "Prince Cecil"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt13245502/img",
+      "rating": 7.2
+    },
+    {
+      "name": "Colour Photo",
+      "year": 2020,
+      "id": "tt13097434",
+      "cast": [
+        "Suhas",
+        "Chandini Chowdary",
+        "Sunil"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt13097434/img"
+    },
+    {
+      "name": "Love Story",
+      "year": 2021,
+      "id": "tt11384004",
+      "cast": [
+        "Naga Chaitanya",
+        "Sai Pallavi"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt11384004/img",
+      "rating": 6.8,
+      "trailer": "1yH_eOxpkwo"
+    },
+    {
+      "name": "Baby",
+      "year": 2023,
+      "id": "tt16118524",
+      "cast": [
+        "Anand Deverakonda",
+        "Vaishnavi Chaitanya",
+        "Viraj Ashwin"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt16118524/img",
+      "rating": 7.1
+    },
+    {
+      "name": "Samajavaragamana",
+      "year": 2023,
+      "id": "tt26699538",
+      "cast": [
+        "Sree Vishnu",
+        "Reba Monica John",
+        "Naresh"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt26699538/img",
+      "rating": 7.4
+    },
+    {
+      "name": "Krack",
+      "year": 2021,
+      "id": "tt8302382",
+      "cast": [
+        "Ravi Teja",
+        "Shruti Haasan",
+        "Varalaxmi Sarathkumar"
+      ],
+      "type": "Movie",
+      "poster": "https://images.metahub.space/poster/medium/tt8302382/img",
+      "rating": 6.9
     }
   ],
   "movies": [
